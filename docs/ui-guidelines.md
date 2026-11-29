@@ -198,6 +198,17 @@
 - `Modal`은 이제 `Sheet`를 감싸 시트 모양으로 열린다.
 - 기존 시트(`EntryEditSheet`, `CommentBottomSheet`, `LikersBottomSheet`, `WeeklyLetterSheet` 등)는 화면 이전 PR에서 옮긴다. 각 화면 이전 PR에서 `Sheet`로 바꾼다.
 
+## 화면 안에서 고르기 (2026-11-29)
+
+후보가 그 화면에 이미 펼쳐져 있으면 목록을 시트에 다시 띄우지 않고 그 자리를 고르기 상태로 바꾼다. 첫 사용처는 책 상세의 `이 책의 문장 고르기`(`components/book-sentence/BookSentencePicker.tsx`)다. 책에 문장이 둘 이상일 때만 메뉴에 나온다.
+
+- 맨 위에 안내 줄을 두고 `취소`를 함께 둔다. 안내는 하려는 행동을 말한다(`이 책의 문장을 골라 주세요`).
+- 지금 선택은 표시하고 이름을 붙인다. 독자가 고른 것은 `내가 고른 문장`, 기준으로 놓인 것은 `자동으로 놓인 문장`이다.
+- `자동으로 두기`는 독자가 고른 문장이 있을 때만 보인다.
+- 후보는 하나의 radiogroup이다. 방향키로 옮기고, 포커스가 안에 있을 때 Esc는 고르기를 취소한다.
+- 한 번 누르면 바로 저장하고 모드를 닫는다. 저장이 실패하면 모드를 열어 둔 채 알린다.
+- 모드가 닫히면 포커스는 그 모드를 연 메뉴 버튼으로 돌아간다.
+
 ## 토스트 (Toast)
 
 `components/ui/Toaster.tsx`가 시안의 `.toast`(docs/design/concept-2026-10/app.css)를 앱에 옮긴 것이다. 부르는 쪽은 그대로 `import { toast } from 'sonner'`이고 `toast.success`·`toast.error` 등을 쓴다.

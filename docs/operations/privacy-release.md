@@ -175,6 +175,25 @@ delete from public.notifications where type in ('excerpt_like','excerpt_comment'
 - [ ] A가 B와 친구를 끊으면 B의 `더 보기`가 더 불러오지 않고, C는 서재 자체를 볼 수 없다.
 - [ ] A가 자동 기준을 바꿔도 B의 화면에 기준이 드러나지 않는다.
 
+## 이 책의 문장 (2026-11-29, 코드 머지 전 · DB 미적용)
+
+설계는 [책의 문장·덮으며·해마다 일기장 설계](../superpowers/specs/2026-11-29-book-sentence-closing-yearly-design.md)의 이 책의 문장 부분이다. 책마다 문장 하나가 책 상세의 표지 위 간지, 책별 발췌집 표제지와 내보내기 표지에 놓인다. 정하는 순서는 `고른 문장 → 자동 기준`(일기장 설정의 `monthly_sentence_settings.rule`)이다.
+
+**친구에게 새로 보이는 것.** 친구가 읽을 수 있는 책 상세의 표지 위 간지에 그 책의 공개 기록 하나의 문장. 이미 읽을 수 있던 공개 기록의 값이다.
+
+**친구에게 보이지 않는 것.** 나만 보기 기록의 id·문장, 문장을 직접 골랐는지 자동인지(`source`), 고른 문장이 비공개라 대신 다른 문장이 보인다는 사실(`friendFallback`). 친구 응답에는 `mode`와 `entryId`만 있다. 친구에게는 같은 순서(고른 문장 → 자동 기준)를 공개 기록 안에서 다시 정하므로, 나만 보기 문장을 골랐다면 공개 문장 중 하나가 대신 보이고 공개 문장이 없으면 비어 있다.
+
+**접근 경로.** `book_sentence_picks`는 본인 `select`만 열려 있고 쓰기 권한이 없다. 읽기·쓰기는 `get_book_sentence`·`set_book_sentence` RPC로만 하며 안에서 `auth.uid()`, 친구 관계, 공개 범위를 확인한다. 쓰기는 계정 상태 확인으로 시작한다. 내부 함수 `book_sentence_resolve`는 외부에 열지 않는다.
+
+**확인한 것(코드).** `supabase/tests/book_sentences_contract.sql`이 `npm run test:db`에서 통과한다. 친구 응답의 키, 비공개 기록의 id·문장 비노출, 테이블 직접 쓰기 차단을 본다. 마이그레이션은 `20261129090000_book_sentences.sql`이고 새 객체만 더한다.
+
+### 미검증
+
+- 프로덕션 마이그레이션은 적용하지 않았다. 머지 때 정한다.
+- 두 계정(쓰는 사람, 수락된 친구)으로 실제 화면에서 본 확인.
+- iOS 설치형 PWA 실기기 확인.
+- 기록을 나만 보기로 바꾼 직후 친구 화면의 브라우저·PWA 캐시 동작.
+
 ## 문장 토론 알림 (2026-11-20, DB 적용 완료 · 코드 머지 전)
 
 알림은 수신자만 읽는다는 기존 규칙에 조건을 하나 더했다. 문장 토론 알림(`debate_answer`·`debate_reply`·`debate_move`·`debate_summary`)은 **받은 사람이 지금 그 토론과 답을 볼 수 있을 때만** 보인다(`20261120100000_debate_notifications.sql`의 restrictive 정책 `notifications_hide_unviewable_debate`). 판단은 토론 화면과 같은 `can_view_debate`·`debate_can_see_answer`가 한다.
