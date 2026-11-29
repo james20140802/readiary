@@ -182,4 +182,19 @@ describe('BookSentencePicker', () => {
       screen.getAllByRole('radio').every((r) => r.getAttribute('aria-checked') === 'false')
     ).toBe(true);
   });
+
+  it('긴 문장은 여섯 줄에서 접는다 — display를 block으로 덮어 접기를 끄지 않는다', () => {
+    show();
+    const text = within(radio('세 번째 문장')).getByText('세 번째 문장');
+    expect(text.className).toContain('line-clamp-6');
+    expect(text.className.split(/\s+/)).not.toContain('block');
+  });
+
+  it('고르지 않은 동그라미는 종이 위에서 보이는 색(ink-sub)이다', () => {
+    show({ current: own('e3', 'picked') });
+    const circle = (name: string) => radio(name).querySelector('span[aria-hidden]') as HTMLElement;
+    expect(circle('두 번째 문장').className).toContain('text-ink-sub');
+    expect(circle('두 번째 문장').className).not.toContain('text-hairline-strong');
+    expect(circle('세 번째 문장').className).toContain('text-accent');
+  });
 });

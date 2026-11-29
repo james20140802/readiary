@@ -166,7 +166,7 @@ export default function BookSentencePicker({
               {margin}
               <span className="flex min-w-0 items-start gap-3">
                 <span className="min-w-0 flex-1">
-                  <span className="line-clamp-6 block whitespace-pre-line break-words font-serif text-[21px] font-semibold leading-[1.65] text-ink lg:text-[24px]">
+                  <span className="line-clamp-6 whitespace-pre-line break-words font-serif text-[21px] font-semibold leading-[1.65] text-ink lg:text-[24px]">
                     {entry.quote}
                   </span>
                   {((checked && label) || entry.isPrivate) && (
@@ -180,7 +180,8 @@ export default function BookSentencePicker({
                   aria-hidden
                   className={clsx(
                     'mt-[0.45em] grid h-5 w-5 shrink-0 place-items-center rounded-full border-[1.5px] border-current',
-                    checked ? 'text-accent' : 'text-hairline-strong'
+                    // 고르지 않은 동그라미도 종이 위 3:1을 넘겨야 누를 자리로 보인다(hairline-strong은 1.5:1)
+                    checked ? 'text-accent' : 'text-ink-sub'
                   )}
                 >
                   {checked && <span className="h-2.5 w-2.5 rounded-full bg-current" />}
