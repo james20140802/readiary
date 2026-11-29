@@ -1,7 +1,7 @@
 # 이 책의 문장 · 덮으며 · 해마다 일기장 설계
 
 - 작성: 2026-11-29
-- 상태: 검토 중
+- 상태: 승인됨(2026-11-29). 구현 전
 - 관련: [달마다 한 문장 설계](2026-11-13-monthly-sentence-design.md), [달의 발췌집 설계](2026-11-05-monthly-excerpt-design.md), [개인정보·공개 범위 운영 기록](../../operations/privacy-release.md)
 - Notion: [해마다 일기장](https://app.notion.com/p/418eedeede8681c29dddc4a1867e4596), [이 책의 문장과 완독 리뷰](https://app.notion.com/p/426eedeede8681c19b73d4f5aea99925)
 
