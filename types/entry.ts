@@ -82,6 +82,10 @@ export type EntryDetailData = {
   isMonthlySentence?: boolean;
   /** 이 기록의 문장이 내 책의 표지 문장인가 — 내 기록 한 장을 열 때만 채운다 */
   isCoverQuote?: boolean;
+  /** 이 기록의 문장이 이 책의 문장인가 — 내 기록 한 장을 열 때만 채운다 */
+  isBookSentence?: boolean;
+  /** 이 기록이 속한 내 책 칸(user_books.id) — 내 기록 한 장을 열 때만 채운다 */
+  userBookId?: string;
 };
 
 /** On-demand reading payload with viewer permissions and canonical navigation. */

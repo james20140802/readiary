@@ -35,6 +35,8 @@ export default async function EntryDetailPage({
       currentUserId={user.id}
       isMonthlySentence={detail.isMonthlySentence}
       isCoverQuote={detail.isCoverQuote}
+      isBookSentence={detail.isBookSentence}
+      userBookId={detail.userBookId}
       openComposer={(await searchParams).reflect === '1'}
     />
   );

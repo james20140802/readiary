@@ -195,6 +195,27 @@ export type Database = {
           },
         ];
       };
+      book_sentence_picks: {
+        Row: { user_book_id: string; user_id: string; entry_id: string; created_at: string };
+        Insert: { user_book_id: string; user_id: string; entry_id: string; created_at?: string };
+        Update: { user_book_id?: string; user_id?: string; entry_id?: string; created_at?: string };
+        Relationships: [
+          {
+            foreignKeyName: 'book_sentence_picks_user_book_id_fkey';
+            columns: ['user_book_id'];
+            isOneToOne: true;
+            referencedRelation: 'user_books';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'book_sentence_picks_entry_id_fkey';
+            columns: ['entry_id'];
+            isOneToOne: false;
+            referencedRelation: 'entries';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       monthly_sentence_picks: {
         Row: { user_id: string; month: string; entry_id: string; created_at: string };
         Insert: { user_id: string; month: string; entry_id: string; created_at?: string };
