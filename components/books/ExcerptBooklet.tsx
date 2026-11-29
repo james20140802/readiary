@@ -11,6 +11,8 @@ export interface ExcerptBookletProps {
   entryDates: string[];
   /** 있으면 달의 발췌집으로 조판한다 — 표지에 달과 책, 판권에 달. 없으면 책별 발췌집 그대로 */
   monthly?: { label: string; books: { title: string; count: number }[] };
+  /** 이 책의 문장 — 책별 발췌집 표지에 지은이와 읽은 기간 사이로 놓는다. 달의 발췌집(monthly)에서는 그리지 않는다 */
+  coverQuote?: string | null;
 }
 
 // 우리말 셈은 lib로 옮겼다. 기존 import 경로를 위해 다시 내보낸다.
@@ -27,6 +29,7 @@ export default function ExcerptBooklet({
   quotes,
   entryDates,
   monthly,
+  coverQuote,
 }: ExcerptBookletProps) {
   const readingPeriod = formatReadingPeriod(entryDates);
 
@@ -40,6 +43,7 @@ export default function ExcerptBooklet({
             {monthly ? monthly.label : bookTitle}
           </h1>
           {author && <p className="mt-3 font-serif text-body text-ink-sub">{author}</p>}
+          {!monthly && coverQuote && <CoverQuote text={coverQuote} />}
           {readingPeriod && (
             <p className="mt-8 text-caption tabular-nums text-ink-faint">{readingPeriod}</p>
           )}
@@ -109,5 +113,14 @@ export function MonthlyBooks({ books }: { books: { title: string; count: number 
         </li>
       ))}
     </ul>
+  );
+}
+
+/** 표지의 이 책의 문장 — 이미지에 찍히므로 글자 크기를 고정하고, 길면 줄을 접는다 */
+export function CoverQuote({ text }: { text: string }) {
+  return (
+    <blockquote className="mt-6 line-clamp-6 w-full max-w-[340px] whitespace-pre-wrap break-words font-serif text-[16px] font-normal leading-[1.75] text-ink">
+      {text}
+    </blockquote>
   );
 }

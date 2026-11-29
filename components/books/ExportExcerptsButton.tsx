@@ -8,7 +8,12 @@ import { toast } from 'sonner';
 import Seal from '@/components/ui/Seal';
 import Button from '@/components/ui/Button';
 import Sheet from '@/components/ui/Sheet';
-import ExcerptBooklet, { ExcerptBookletProps, MonthlyBooks, koreanCount } from './ExcerptBooklet';
+import ExcerptBooklet, {
+  CoverQuote,
+  ExcerptBookletProps,
+  MonthlyBooks,
+  koreanCount,
+} from './ExcerptBooklet';
 import { exceedsCanvasLimits, pixelRatioFor } from '@/lib/share/canvas-limits';
 import { LIGHT_PALETTE } from '@/lib/share/palette';
 import { formatReadingPeriod } from '@/lib/dates';
@@ -115,7 +120,7 @@ export default function ExportExcerptsButton({
   notice,
   ...props
 }: ExportExcerptsButtonProps) {
-  const { bookTitle, author, quotes, entryDates, monthly } = props;
+  const { bookTitle, author, quotes, entryDates, monthly, coverQuote } = props;
   const exportAction = useActionLock();
   const longRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -460,6 +465,7 @@ export default function ExportExcerptsButton({
                     {author}
                   </p>
                 )}
+                {!monthly && coverQuote && <CoverQuote text={coverQuote} />}
                 {readingPeriod && (
                   <p className="mt-8 text-[13px] font-normal leading-5 tabular-nums text-ink-faint">
                     {readingPeriod}
