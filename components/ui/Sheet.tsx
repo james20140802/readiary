@@ -15,6 +15,8 @@ interface SheetProps {
   closeLabel?: string;
   /** 머리줄 제목이 없을 때 대화상자 이름으로 읽힌다 */
   ariaLabel?: string;
+  /** 닫히는 움직임까지 끝난 뒤 — 배경 inert와 초점 되돌리기가 풀린 다음이다 */
+  onAfterClose?: () => void;
   children: React.ReactNode;
 }
 
@@ -29,12 +31,13 @@ export default function Sheet({
   title,
   closeLabel = '닫기',
   ariaLabel,
+  onAfterClose,
   children,
 }: SheetProps) {
   const isDesktop = useMediaQuery({ minWidth: 1024 });
 
   return (
-    <AnimatePresence>
+    <AnimatePresence onExitComplete={onAfterClose}>
       {open && (
         <Dialog
           static

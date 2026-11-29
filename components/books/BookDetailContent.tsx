@@ -1,19 +1,25 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { ChevronsUpDown } from 'lucide-react';
 import clsx from 'clsx';
 import { useActionLock } from '@/hooks/useActionLock';
+import BookSentencePicker, {
+  PICKER_HEAD,
+  PICKER_ROOT,
+} from '@/components/book-sentence/BookSentencePicker';
 import EntryCard from '@/components/EntryCard';
 import EntryEditSheet from '@/components/entries/EntryEditSheet';
 import { EntryFormValues } from '@/components/entries/EntryFormBody';
 import Sheet from '@/components/ui/Sheet';
 import { Leaf, Leaves } from '@/components/shell/Leaves';
 import { TopBarActions, useTopBar } from '@/components/shell/TopBarContext';
-import { slipEntry } from '@/lib/book-sentence/model';
+import { SessionExpiredError } from '@/lib/api/fetch';
+import { saveBookSentence } from '@/lib/book-sentence/client';
+import { bookFallbackNotice, slipEntry } from '@/lib/book-sentence/model';
 import type { BookSentence } from '@/lib/book-sentence/types';
 import { patchEntryInList, removeEntryFromList } from '@/lib/entries/entryList';
 import { MyBook } from '@/types/book';
@@ -39,6 +45,22 @@ interface Props {
 }
 
 type Order = 'desc' | 'asc';
+
+const SENTENCE_FAILED = '문장을 바꾸지 못했어요. 잠시 뒤 다시 해 주세요.';
+
+/** 같은 부품이 모바일 장과 데스크톱 칸에 두 번 그려진다 — CSS로 보이는 쪽(없으면 첫째) */
+function visibleOne(selector: string): HTMLElement | null {
+  const all = Array.from(document.querySelectorAll<HTMLElement>(selector));
+  return all.find((el) => el.offsetParent !== null) ?? all[0] ?? null;
+}
+
+/** 보이는 고르기의 Tab 자리 radio(지금 문장, 없으면 첫 문장) */
+function pickerRadio(): HTMLElement | null {
+  return (
+    visibleOne(`[${PICKER_ROOT}]`)?.querySelector<HTMLElement>('[role="radio"][tabindex="0"]') ??
+    null
+  );
+}
 
 function compareEntries(order: Order) {
   return (a: EntryDetailData, b: EntryDetailData) => {
@@ -89,6 +111,54 @@ export default function BookDetailContent({
     setPrevFinished(userBook.is_finished);
     setIsFinished(!!userBook.is_finished);
   }
+
+  // 이 책의 문장 고르기 — 원고 자리가 고르기로 바뀐다. 저장한 값을 먼저 반영하고, 새로 받은 서버 값도 같은 문장이다.
+  const [picking, setPicking] = useState(false);
+  const sentenceLock = useActionLock();
+  const refocusPicker = useRef(false);
+  const saveSentence = async (entryId: string | null) => {
+    if (!sentenceLock.acquire()) return;
+    try {
+      const next = await saveBookSentence(userBook.id, entryId);
+      setBookSentence(next);
+      setPicking(false);
+      const notice = bookFallbackNotice(next.friendFallback);
+      toast.success(
+        entryId ? '이 책의 문장으로 골랐어요' : '자동으로 두었어요',
+        notice ? { description: notice } : undefined
+      );
+      router.refresh();
+    } catch (error) {
+      if (!(error instanceof SessionExpiredError)) toast.error(SENTENCE_FAILED);
+      refocusPicker.current = true; // 저장하는 동안 꺼졌던 radio로 초점을 돌린다
+    } finally {
+      sentenceLock.release();
+    }
+  };
+
+  // 열면 보이는 쪽의 안내 줄로 스크롤하고 지금 문장에 초점을, 닫으면 책 메뉴 단추로 초점을 돌린다
+  const wasPicking = useRef(false);
+  useEffect(() => {
+    if (picking === wasPicking.current) return;
+    wasPicking.current = picking;
+    if (!picking) {
+      visibleOne('button[aria-label="책 메뉴"]')?.focus();
+      return;
+    }
+    const head = visibleOne(`[${PICKER_HEAD}]`);
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    head?.scrollIntoView?.({ block: 'start', behavior: still ? 'auto' : 'smooth' });
+    pickerRadio()?.focus({ preventScroll: true });
+  }, [picking]);
+  useEffect(() => {
+    if (!picking || sentenceLock.busy || !refocusPicker.current) return;
+    refocusPicker.current = false;
+    const radio = pickerRadio();
+    const active = document.activeElement;
+    const lost =
+      !active || active === document.body || !!radio?.closest(`[${PICKER_ROOT}]`)?.contains(active);
+    if (lost) radio?.focus({ preventScroll: true });
+  }, [picking, sentenceLock.busy]);
 
   const [editingEntry, setEditingEntry] = useState<Entry | null>(null);
   const [isEditOpen, setIsEditOpen] = useState(false);
@@ -238,6 +308,23 @@ export default function BookDetailContent({
               </Link>
             )}
           </div>
+        ) : picking ? (
+          <BookSentencePicker
+            entries={sorted.map(({ entry }) => ({
+              id: entry.id,
+              date: entry.date,
+              fromPage: entry.from_page,
+              toPage: entry.to_page,
+              quote: entry.quote,
+              note: entry.note,
+              isPrivate: !!entry.is_private,
+            }))}
+            current={bookSentence?.mode === 'own' ? bookSentence : null}
+            busy={sentenceLock.busy}
+            onPick={(entryId) => saveSentence(entryId)}
+            onAuto={() => saveSentence(null)}
+            onCancel={() => setPicking(false)}
+          />
         ) : (
           <>
             {sorted.map((data, i) => {
@@ -298,6 +385,7 @@ export default function BookDetailContent({
               onUnfinish={() => setIsFinished(false)}
               unfinishAction={finishAction}
               bookmark={{ userId, picked: bookmarked, onChange: setBookmarked }}
+              onPickSentence={quoteCount >= 2 ? () => setPicking(true) : undefined}
             />
           }
           stack={stack}

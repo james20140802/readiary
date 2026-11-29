@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
-import { BookOpen, Ellipsis, FileText, RotateCcw, Search, Trash2 } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { BookMarked, BookOpen, Ellipsis, FileText, RotateCcw, Search, Trash2 } from 'lucide-react';
 import clsx from 'clsx';
 import ExportRecordsSheet from '@/components/export/ExportRecordsSheet';
 import Sheet from '@/components/ui/Sheet';
@@ -28,6 +28,7 @@ export default function BookActionsMenu({
   onUnfinish,
   unfinishAction,
   bookmark,
+  onPickSentence,
   triggerClassName,
 }: {
   userBookId: string;
@@ -39,6 +40,8 @@ export default function BookActionsMenu({
   unfinishAction?: ReturnType<typeof useActionLock>;
   /** 넘기면 다 읽은 책 메뉴에 '책갈피 꽂기/빼기'가 생긴다 */
   bookmark?: { userId?: string; picked: boolean; onChange: (picked: boolean) => void };
+  /** 넘기면 메뉴에 '이 책의 문장 고르기'가 생긴다. 누르면 메뉴를 닫고 부른다 */
+  onPickSentence?: () => void;
   triggerClassName?: string;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -47,6 +50,9 @@ export default function BookActionsMenu({
   const [exportOpen, setExportOpen] = useState(false);
   const [error, setError] = useState('');
   const action = useActionLock();
+  // 고르기는 메뉴가 다 닫힌 뒤에 연다 — 닫히는 동안 배경이 inert이고, 다 닫히면 초점이 메뉴 단추로 돌아온다.
+  // 그보다 먼저 열면 고르기로 옮긴 초점을 시트가 도로 가져간다.
+  const pickAfterClose = useRef(false);
 
   const closeConfirm = () => {
     if (!action.isLocked()) setConfirmOpen(false);
@@ -82,7 +88,20 @@ export default function BookActionsMenu({
         <Ellipsis size={23} strokeWidth={1.75} aria-hidden />
       </button>
 
-      <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} ariaLabel="책 메뉴">
+      <Sheet
+        open={menuOpen}
+        onClose={() => {
+          pickAfterClose.current = false;
+          setMenuOpen(false);
+        }}
+        onAfterClose={() => {
+          if (!pickAfterClose.current) return;
+          pickAfterClose.current = false;
+          // 시트가 빠지며 초점을 메뉴 단추로 돌리는 일(마이크로태스크)이 끝난 다음 차례에 연다
+          setTimeout(() => onPickSentence?.(), 0);
+        }}
+        ariaLabel="책 메뉴"
+      >
         <div className="[&>*:last-child]:border-b [&>*:last-child]:border-hairline">
           {isFinished && bookId && (
             <Link href={`/books/${bookId}/excerpts`} className={ROW}>
@@ -99,6 +118,19 @@ export default function BookActionsMenu({
               onChange={bookmark.onChange}
               className={ROW}
             />
+          )}
+          {onPickSentence && (
+            <button
+              type="button"
+              className={ROW}
+              onClick={() => {
+                pickAfterClose.current = true;
+                setMenuOpen(false);
+              }}
+            >
+              <BookMarked size={20} strokeWidth={1.75} className="text-ink-sub" aria-hidden />이
+              책의 문장 고르기
+            </button>
           )}
           {isFinished && onUnfinish && (
             <button
