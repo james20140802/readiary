@@ -13,6 +13,8 @@ import { EntryFormValues } from '@/components/entries/EntryFormBody';
 import Sheet from '@/components/ui/Sheet';
 import { Leaf, Leaves } from '@/components/shell/Leaves';
 import { TopBarActions, useTopBar } from '@/components/shell/TopBarContext';
+import { slipEntry } from '@/lib/book-sentence/model';
+import type { BookSentence } from '@/lib/book-sentence/types';
 import { patchEntryInList, removeEntryFromList } from '@/lib/entries/entryList';
 import { MyBook } from '@/types/book';
 import { Entry, EntryDetailData } from '@/types/entry';
@@ -32,6 +34,8 @@ interface Props {
   friendProfile?: Profile;
   /** 내 책갈피가 이 책에 꽂혀 있는가(내 책만) */
   isBookmarked?: boolean;
+  /** 이 책의 문장 — 표지 위 간지에 놓을 기록. 없으면 가장 최근 기록 */
+  sentence?: BookSentence | null;
 }
 
 type Order = 'desc' | 'asc';
@@ -57,6 +61,7 @@ export default function BookDetailContent({
   isFriend = false,
   friendProfile,
   isBookmarked = false,
+  sentence,
 }: Props) {
   const router = useRouter();
   const finishAction = useActionLock();
@@ -71,6 +76,13 @@ export default function BookDetailContent({
   if (entries !== prevEntries) {
     setPrevEntries(entries);
     setEntryList(entries);
+  }
+  // 이 책의 문장도 서버 props를 따른다. 바꾸기는 먼저 반영한 뒤 서버 값이 오면 맞춘다.
+  const [bookSentence, setBookSentence] = useState(sentence ?? null);
+  const [prevSentence, setPrevSentence] = useState(sentence);
+  if (sentence !== prevSentence) {
+    setPrevSentence(sentence);
+    setBookSentence(sentence ?? null);
   }
   const [prevFinished, setPrevFinished] = useState(userBook.is_finished);
   if (userBook.is_finished !== prevFinished) {
@@ -112,7 +124,6 @@ export default function BookDetailContent({
   const list = useMemo(() => entryList ?? [], [entryList]);
   const sorted = useMemo(() => [...list].sort(compareEntries(order)), [list, order]);
   const newest = useMemo(() => [...list].sort(compareEntries('desc')), [list]);
-  const latest = newest[0]?.entry;
   const earliest = newest[newest.length - 1]?.entry;
   const quoteCount = list.filter((e) => e.entry.quote?.trim()).length;
 
@@ -143,7 +154,15 @@ export default function BookDetailContent({
       : last_read_page != null
         ? [last_read_page, null]
         : null;
-  const latestPage = latest ? pageLabel(latest.from_page, latest.to_page) : null;
+  const slip = useMemo(
+    () =>
+      slipEntry(
+        newest.map((d) => d.entry),
+        bookSentence?.entryId
+      ),
+    [newest, bookSentence?.entryId]
+  );
+  const slipPage = slip ? pageLabel(slip.from_page, slip.to_page) : null;
 
   const stack = (
     <BookStack
@@ -152,9 +171,9 @@ export default function BookDetailContent({
       coverUrl={cover_url}
       kicker={`${isFinished ? '다 읽음' : '읽는 중'} · 기록 ${list.length}장`}
       frac={frac}
-      quote={latest ? (latest.quote ?? latest.note) : null}
+      quote={slip ? (slip.quote ?? slip.note) : null}
       metaStart={earliest ? `${monthDay(earliest.date)}부터` : null}
-      metaEnd={latest ? `${shortDate(latest.date)}${latestPage ? ` · ${latestPage}` : ''}` : null}
+      metaEnd={slip ? `${shortDate(slip.date)}${slipPage ? ` · ${slipPage}` : ''}` : null}
       flags={flags}
     />
   );
