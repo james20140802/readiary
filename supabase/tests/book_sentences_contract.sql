@@ -273,12 +273,7 @@ begin
   insert into public.account_deletions (user_id, purge_after) values (t.id(1), now());
   perform t.eq('owner pending hidden', t.get(3, 11), '{"mode":"none"}');
   perform t.as_user(t.id(1));
-  begin
-    perform public.set_book_sentence(t.id(11), t.id(102));
-    raise exception 'pending owner must not pick';
-  exception when others then
-    if sqlerrm = 'pending owner must not pick' then raise; end if;
-  end;
+  perform t.fails('pending owner must not pick', format('select public.set_book_sentence(%L, %L)', t.id(11), t.id(102)), 'account_pending_deletion');
   delete from public.account_deletions where user_id = t.id(1);
   perform t.eq('owner back', t.get(3, 11), t.friend(101));
 end;

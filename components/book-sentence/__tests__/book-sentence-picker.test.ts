@@ -112,6 +112,25 @@ describe('BookSentencePicker', () => {
     expect(within(radio('세 번째 문장')).queryByText('나만 보기')).toBeNull();
   });
 
+  it.each([
+    ['other', '나만 보여요 · 친구에게는 다른 문장이 보여요'],
+    ['none', '나만 보여요'],
+  ] as const)(
+    '고른 문장이 나만 보기라 friendFallback이 %s이면 그 안내가 나만 보기를 대신한다',
+    (fallback, text) => {
+      show({ current: { ...own('e2', 'picked'), friendFallback: fallback } });
+      const row = within(radio('두 번째 문장'));
+      expect(row.getByText(text)).toBeTruthy();
+      expect(row.queryByText('나만 보기')).toBeNull();
+    }
+  );
+
+  it('고르지 않은 나만 보기 문장은 friendFallback이 있어도 나만 보기 그대로다', () => {
+    show({ current: { ...own('e1', 'picked'), friendFallback: 'other' } });
+    expect(within(radio('두 번째 문장')).getByText('나만 보기')).toBeTruthy();
+    expect(within(radio('두 번째 문장')).queryByText(/나만 보여요/)).toBeNull();
+  });
+
   it('누르면 그 기록을 고른다 — 이미 고른 문장도, 자동으로 놓인 문장도', () => {
     show();
     fireEvent.click(radio('세 번째 문장'));

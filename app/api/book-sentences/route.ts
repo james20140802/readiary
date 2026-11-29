@@ -33,6 +33,11 @@ export async function PUT(request: Request) {
     p_user_book_id: userBookId,
     p_entry_id: entryId,
   });
-  if (error) return rpcFailure(error, '문장을 바꾸지 못했어요. 잠시 뒤 다시 해 주세요.');
+  if (error)
+    return rpcFailure(
+      error,
+      '문장을 바꾸지 못했어요. 잠시 뒤 다시 해 주세요.',
+      'Book sentence API failed:'
+    );
   return NextResponse.json({ sentence: data }, { headers: sentenceHeaders });
 }

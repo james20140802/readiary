@@ -128,6 +128,17 @@ describe('EntryBookSentenceAction', () => {
     expect(refresh).not.toHaveBeenCalled();
   });
 
+  it('서버가 알려 준 문구가 있으면 그대로 알린다', async () => {
+    apiFetch.mockResolvedValue({
+      ok: false,
+      status: 400,
+      json: async () => ({ error: '고를 수 없는 기록이에요.' }),
+    } as unknown as Response);
+    show();
+    fireEvent.click(screen.getByRole('button', { name: '이 책의 문장으로' }));
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith('고를 수 없는 기록이에요.'));
+  });
+
   it('누르는 사이 다시 눌러도 한 번만 저장한다', () => {
     apiFetch.mockImplementation(() => new Promise<Response>(() => {}));
     show();

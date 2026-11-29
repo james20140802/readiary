@@ -20,6 +20,11 @@ vi.mock('sonner', () => ({
 }));
 vi.mock('@/lib/book-sentence/client', () => ({
   saveBookSentence: (...a: unknown[]) => saveBookSentence(...a),
+  BookSentenceSaveError: class BookSentenceSaveError extends Error {
+    constructor(readonly userMessage: string | null) {
+      super('book sentence save failed');
+    }
+  },
 }));
 vi.mock('@/components/shell/TopBarContext', () => ({
   useTopBar: () => undefined,
@@ -248,6 +253,15 @@ describe('책 메뉴에서 이 책의 문장 고르기', () => {
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledWith('이 책의 문장으로 골랐어요', undefined)
     );
+  });
+
+  it('서버가 알려 준 문구가 있으면 그대로 알린다', async () => {
+    const { BookSentenceSaveError } = await import('@/lib/book-sentence/client');
+    saveBookSentence.mockRejectedValueOnce(new BookSentenceSaveError('고를 수 없는 기록이에요.'));
+    showOwn(three);
+    openPicker();
+    fireEvent.click(pickRadio('문장 처음'));
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith('고를 수 없는 기록이에요.'));
   });
 
   it('저장하지 못하면 고르기를 그대로 두고 알린다 — 다시 누르면 다시 저장한다', async () => {

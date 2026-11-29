@@ -3,7 +3,7 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
 import clsx from 'clsx';
 import { pageLabel, shortDate } from '@/components/books/bookFormat';
-import { sourceLabel } from '@/lib/book-sentence/model';
+import { bookFallbackNotice, sourceLabel } from '@/lib/book-sentence/model';
 import type { OwnBookSentence } from '@/lib/book-sentence/types';
 
 export interface PickerEntry {
@@ -172,7 +172,12 @@ export default function BookSentencePicker({
                   {((checked && label) || entry.isPrivate) && (
                     <span className="mt-1 flex flex-wrap gap-x-3 font-sans text-[14px] font-medium">
                       {checked && label && <span className="text-accent">{label}</span>}
-                      {entry.isPrivate && <span>나만 보기</span>}
+                      {entry.isPrivate && (
+                        <span>
+                          {(checked && bookFallbackNotice(current?.friendFallback ?? null)) ||
+                            '나만 보기'}
+                        </span>
+                      )}
                     </span>
                   )}
                 </span>

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { BookMarked } from 'lucide-react';
 import { toast } from 'sonner';
 import { SessionExpiredError } from '@/lib/api/fetch';
-import { saveBookSentence } from '@/lib/book-sentence/client';
+import { BookSentenceSaveError, saveBookSentence } from '@/lib/book-sentence/client';
 import { bookFallbackNotice } from '@/lib/book-sentence/model';
 
 const FAILED = '문장을 바꾸지 못했어요. 잠시 뒤 다시 해 주세요.';
@@ -51,7 +51,9 @@ export default function EntryBookSentenceAction({
       // 이미 다녀온 책 화면이 옛 문장을 들고 있지 않게 한다
       router.refresh();
     } catch (error) {
-      if (!(error instanceof SessionExpiredError)) toast.error(FAILED);
+      if (!(error instanceof SessionExpiredError)) {
+        toast.error((error instanceof BookSentenceSaveError && error.userMessage) || FAILED);
+      }
     } finally {
       busy.current = false;
     }

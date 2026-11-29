@@ -183,6 +183,8 @@ delete from public.notifications where type in ('excerpt_like','excerpt_comment'
 
 **친구에게 보이지 않는 것.** 나만 보기 기록의 id·문장, 문장을 직접 골랐는지 자동인지(`source`), 고른 문장이 비공개라 대신 다른 문장이 보인다는 사실(`friendFallback`). 친구 응답에는 `mode`와 `entryId`만 있다. 친구에게는 같은 순서(고른 문장 → 자동 기준)를 공개 기록 안에서 다시 정하므로, 나만 보기 문장을 골랐다면 공개 문장 중 하나가 대신 보이고 공개 문장이 없으면 비어 있다.
 
+**본인에게만 보이는 화면.** 책별 발췌집 표제지와 내보낸 이미지 표지는 주인만 여는 화면이다. 나만 보기 기록에서 고른 문장도 주인이 내보내는 이미지에는 나올 수 있다. 나만 보기 문장이 이미 그 이미지에 담길 수 있는 것과 같다.
+
 **접근 경로.** `book_sentence_picks`는 본인 `select`만 열려 있고 쓰기 권한이 없다. 읽기·쓰기는 `get_book_sentence`·`set_book_sentence` RPC로만 하며 안에서 `auth.uid()`, 친구 관계, 공개 범위를 확인한다. 쓰기는 계정 상태 확인으로 시작한다. 내부 함수 `book_sentence_resolve`는 외부에 열지 않는다.
 
 **확인한 것(코드).** `supabase/tests/book_sentences_contract.sql`이 `npm run test:db`에서 통과한다. 친구 응답의 키, 비공개 기록의 id·문장 비노출, 테이블 직접 쓰기 차단을 본다. 마이그레이션은 `20261129090000_book_sentences.sql`이고 새 객체만 더한다.

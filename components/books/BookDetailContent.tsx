@@ -18,7 +18,7 @@ import Sheet from '@/components/ui/Sheet';
 import { Leaf, Leaves } from '@/components/shell/Leaves';
 import { TopBarActions, useTopBar } from '@/components/shell/TopBarContext';
 import { SessionExpiredError } from '@/lib/api/fetch';
-import { saveBookSentence } from '@/lib/book-sentence/client';
+import { BookSentenceSaveError, saveBookSentence } from '@/lib/book-sentence/client';
 import { bookFallbackNotice, slipEntry } from '@/lib/book-sentence/model';
 import type { BookSentence } from '@/lib/book-sentence/types';
 import { patchEntryInList, removeEntryFromList } from '@/lib/entries/entryList';
@@ -129,7 +129,11 @@ export default function BookDetailContent({
       );
       router.refresh();
     } catch (error) {
-      if (!(error instanceof SessionExpiredError)) toast.error(SENTENCE_FAILED);
+      if (!(error instanceof SessionExpiredError)) {
+        toast.error(
+          (error instanceof BookSentenceSaveError && error.userMessage) || SENTENCE_FAILED
+        );
+      }
       refocusPicker.current = true; // 저장하는 동안 꺼졌던 radio로 초점을 돌린다
     } finally {
       sentenceLock.release();
