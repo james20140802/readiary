@@ -43,7 +43,7 @@ export default function SettingsSkeleton() {
             />
           </SettingsSection>
 
-          <SettingsSection id="cover" title="내 책의 표지">
+          <SettingsSection id="cover" title="프로필 표지">
             <CoverFieldsView
               dirty={false}
               saving={false}

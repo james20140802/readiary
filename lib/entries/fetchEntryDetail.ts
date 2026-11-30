@@ -50,7 +50,7 @@ export async function fetchEntryDetail(entryId: string): Promise<EntryDetailData
 
   // 이 기록을 그 달의 문장으로 골랐는가 — 날짜가 다른 달로 옮겨졌거나 문장이 지워진 선택은 무효다(DB의 읽기 규칙과 같다).
   // 곁다리라 읽지 못해도 기록은 그대로 보인다.
-  // 내 책의 표지 문장이 이 기록인가도 같은 곁다리다 — 읽지 못하면 아닌 것으로 본다.
+  // 프로필 문장이 이 기록인가도 같은 곁다리다 — 읽지 못하면 아닌 것으로 본다.
   const [{ data: pick }, { data: cover }, { data: bookPick }] = await Promise.all([
     supabase
       .from('monthly_sentence_picks')

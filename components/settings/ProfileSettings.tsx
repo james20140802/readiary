@@ -20,9 +20,9 @@ interface FinishedOption {
 }
 
 /**
- * 프로필과 내 책의 표지 — 예전 /profile/edit 의 동작 그대로 두 구역에 나눠 그린다.
- * 사진·이름·닉네임·소개와 표지 문장·책갈피는 한 번에 저장되고, 저장하면 '나' 화면으로 간다.
- * 표지 문장·책갈피는 바꾼 적이 있을 때만 저장에 실린다.
+ * 프로필과 프로필 표지 — 예전 /profile/edit 의 동작 그대로 두 구역에 나눠 그린다.
+ * 사진·이름·닉네임·소개와 프로필 문장·책갈피는 한 번에 저장되고, 저장하면 '나' 화면으로 간다.
+ * 프로필 문장·책갈피는 바꾼 적이 있을 때만 저장에 실린다.
  */
 export default function ProfileSettings({ profile }: { profile: Profile }) {
   const [supabase] = useState(createSupabaseClient);
@@ -144,7 +144,7 @@ export default function ProfileSettings({ profile }: { profile: Profile }) {
         <ActionNavigation href={destination} />
       </SettingsSection>
 
-      <SettingsSection id="cover" title="내 책의 표지">
+      <SettingsSection id="cover" title="프로필 표지">
         <CoverFieldsView
           dirty={featuredDirty || bookmarkDirty}
           saving={updating}

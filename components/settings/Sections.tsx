@@ -6,7 +6,7 @@ import { SettingsRow, SettingsSection, type TocItem } from './SettingsParts';
 /** 설정 차례 — 시안 settings.html 순서. '이 기기'·'내 기록'은 시안의 제안이라 아직 두지 않는다 */
 export const SETTINGS_TOC: TocItem[] = [
   { id: 'profile', label: '프로필' },
-  { id: 'cover', label: '내 책의 표지' },
+  { id: 'cover', label: '프로필 표지' },
   { id: 'diary', label: '일기장' },
   { id: 'friends', label: '친구' },
   { id: 'push', label: '알림' },

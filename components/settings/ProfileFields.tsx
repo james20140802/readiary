@@ -176,7 +176,7 @@ export function ProfileFieldsView(props: ProfileFieldsViewProps) {
   );
 }
 
-/** 내 책의 표지 구역 — 표지 문장과 책갈피를 고른다. 고른 것은 프로필과 함께 저장된다 */
+/** 프로필 표지 구역 — 프로필 문장과 책갈피를 고른다. 고른 것은 프로필과 함께 저장된다 */
 export function CoverFieldsView({
   quotePicker,
   bookmarkPicker,

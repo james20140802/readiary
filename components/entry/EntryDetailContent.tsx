@@ -37,7 +37,7 @@ interface Props {
   openComposer?: boolean;
   /** 이 기록을 그 달의 문장으로 골랐는가(내 기록만) */
   isMonthlySentence?: boolean;
-  /** 이 기록의 문장이 내 책의 표지 문장인가(내 기록만) */
+  /** 이 기록의 문장이 프로필 문장인가(내 기록만) */
   isCoverQuote?: boolean;
   /** 이 기록의 문장이 이 책의 문장인가(내 기록만) */
   isBookSentence?: boolean;

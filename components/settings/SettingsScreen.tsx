@@ -29,7 +29,7 @@ const PASSWORD_HASH = '#password';
 const DELETE_PARAM = 'delete';
 
 /**
- * 설정 — 프로필 고치기, 내 책의 표지, 일기장(달마다 한 문장·이 책의 문장의 자동 기준), 친구, 알림(휴대폰·이메일), 계정(비밀번호·로그아웃·탈퇴), 안내.
+ * 설정 — 프로필 고치기, 프로필 표지, 일기장(달마다 한 문장·이 책의 문장의 자동 기준), 친구, 알림(휴대폰·이메일), 계정(비밀번호·로그아웃·탈퇴), 안내.
  * 예전 /profile/edit, /profile/update-password, /notifications/settings 가 각 구역으로 이어진다.
  */
 export default function SettingsScreen({
