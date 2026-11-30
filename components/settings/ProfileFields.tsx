@@ -193,7 +193,7 @@ export function CoverFieldsView({
   return (
     <div>
       <Meta className="mt-1">‘나’ 화면 첫 장과 판권 장에 들어가요.</Meta>
-      <SubLabel className="mt-[18px]">표지 문장</SubLabel>
+      <SubLabel className="mt-[18px]">프로필 문장</SubLabel>
       {quotePicker}
       <SubLabel className="mt-[18px]">책갈피 · 다 읽은 책 중 하나</SubLabel>
       <Meta className="mt-1 text-[13px]">책갈피를 누르면 그 책의 발췌집이 열려요.</Meta>
