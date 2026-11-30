@@ -175,7 +175,7 @@ delete from public.notifications where type in ('excerpt_like','excerpt_comment'
 - [ ] A가 B와 친구를 끊으면 B의 `더 보기`가 더 불러오지 않고, C는 서재 자체를 볼 수 없다.
 - [ ] A가 자동 기준을 바꿔도 B의 화면에 기준이 드러나지 않는다.
 
-## 이 책의 문장 (2026-11-29, 코드 머지 전 · DB 미적용)
+## 이 책의 문장 (2026-11-29, 코드 머지 전 · DB 적용 2026-11-30)
 
 설계는 [책의 문장·덮으며·해마다 일기장 설계](../superpowers/specs/2026-11-29-book-sentence-closing-yearly-design.md)의 이 책의 문장 부분이다. 책마다 문장 하나가 책 상세의 표지 위 간지, 책별 발췌집 표제지와 내보내기 표지에 놓인다. 정하는 순서는 `고른 문장 → 자동 기준`(일기장 설정의 `monthly_sentence_settings.rule`)이다.
 
@@ -191,7 +191,7 @@ delete from public.notifications where type in ('excerpt_like','excerpt_comment'
 
 ### 미검증
 
-- 프로덕션 마이그레이션은 적용하지 않았다. 머지 때 정한다.
+- 프로덕션 마이그레이션 `20261129090000_book_sentences.sql`은 2026-11-30에 적용했다(이력 버전 `20261130125124`, 이름 `book_sentences`). 적용 뒤 함수 셋의 실행 권한(`authenticated`만, 내부 함수는 아무도), 빈 `search_path`, 테이블의 RLS와 본인 읽기 정책, `anon` 차단을 카탈로그로 대조했고, 실제 계정 하나의 책으로 `get_book_sentence`가 본인 응답을 돌려주는지 롤백되는 트랜잭션에서 확인했다. 실제 화면과 두 계정 확인은 아래 미검증 그대로다.
 - 두 계정(쓰는 사람, 수락된 친구)으로 실제 화면에서 본 확인.
 - iOS 설치형 PWA 실기기 확인.
 - 기록을 나만 보기로 바꾼 직후 친구 화면의 브라우저·PWA 캐시 동작.
