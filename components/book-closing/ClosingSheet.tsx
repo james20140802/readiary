@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import Sheet from '@/components/ui/Sheet';
 import { Textarea } from '@/components/ui/Textarea';
 import Switch from '@/components/entries/Switch';
@@ -46,6 +46,10 @@ export default function ClosingSheet({
   const action = useActionLock();
   const privateId = useId();
   const privateHelpId = useId();
+  const bodyId = useId();
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const keepWritingRef = useRef<HTMLButtonElement>(null);
+  const keepRef = useRef<HTMLButtonElement>(null);
   const startBody = initial?.body ?? '';
   const startPrivate = initial?.isPrivate ?? false;
   const [body, setBody] = useState(startBody);
@@ -64,6 +68,18 @@ export default function ClosingSheet({
       setError(null);
     }
   }
+
+  // 화면이 바뀔 때 기본 초점을 직접 옮긴다 — 확인 화면은 Dialog가 열린 뒤에 그려져 data-autofocus가 닿지 않는다
+  useEffect(() => {
+    if (!open) return;
+    const target =
+      view === 'discard'
+        ? keepWritingRef.current
+        : view === 'delete'
+          ? keepRef.current
+          : bodyRef.current;
+    target?.focus();
+  }, [open, view]);
 
   const editing = initial !== null;
   const dirty = body !== startBody || isPrivate !== startPrivate;
@@ -85,7 +101,8 @@ export default function ClosingSheet({
   const run = async (
     task: () => Promise<OwnBookClosing>,
     done: (next: OwnBookClosing) => void,
-    failed: string
+    failed: string,
+    useServerMessage: boolean
   ) => {
     if (!action.acquire()) return;
     setError(null);
@@ -94,15 +111,20 @@ export default function ClosingSheet({
     } catch (e) {
       // 세션이 끊겨 로그인 화면으로 가는 중이다 — 문구를 더하지 않는다
       if (!(e instanceof SessionExpiredError)) {
-        setError(e instanceof BookClosingSaveError && e.userMessage ? e.userMessage : failed);
+        setError(
+          useServerMessage && e instanceof BookClosingSaveError && e.userMessage
+            ? e.userMessage
+            : failed
+        );
       }
     } finally {
       action.release();
     }
   };
 
-  const save = () => run(() => saveBookClosing(userBookId, body, isPrivate), onSaved, SAVE_FAILED);
-  const remove = () => run(() => deleteBookClosing(userBookId), onDeleted, DELETE_FAILED);
+  const save = () =>
+    run(() => saveBookClosing(userBookId, body, isPrivate), onSaved, SAVE_FAILED, true);
+  const remove = () => run(() => deleteBookClosing(userBookId), onDeleted, DELETE_FAILED, false);
 
   const backToWrite = () => {
     setError(null);
@@ -124,7 +146,8 @@ export default function ClosingSheet({
             autoGrow
             rows={5}
             label={label}
-            id={`${privateId}-body`}
+            id={bodyId}
+            ref={bodyRef}
             data-autofocus
             maxLength={CLOSING_MAX}
             value={body}
@@ -187,6 +210,7 @@ export default function ClosingSheet({
           <div className="mt-5 flex gap-2">
             <button
               type="button"
+              ref={keepWritingRef}
               onClick={backToWrite}
               data-autofocus
               className={`${BTN_LINE} flex-1`}
@@ -216,6 +240,7 @@ export default function ClosingSheet({
           <div className="mt-5 flex gap-2" aria-busy={busy}>
             <button
               type="button"
+              ref={keepRef}
               onClick={backToWrite}
               disabled={busy}
               data-autofocus

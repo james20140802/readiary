@@ -32,6 +32,7 @@ vi.mock('@/lib/api/fetch', () => ({
   apiFetch: vi.fn(),
   SessionExpiredError: class SessionExpiredError extends Error {},
 }));
+const { SessionExpiredError } = await import('@/lib/api/fetch');
 vi.mock('@/lib/book-closing/client', () => {
   class BookClosingSaveError extends Error {
     constructor(readonly userMessage: string | null) {
@@ -188,5 +189,64 @@ describe('ClosingSheet', () => {
     );
     click('그대로 두기');
     expect(field().value).toBe('예전 글');
+  });
+
+  it('지우기 실패는 서버 문구가 아니라 항상 정해진 문구', async () => {
+    vi.mocked(client.deleteBookClosing).mockRejectedValue(
+      new client.BookClosingSaveError('서버 문구')
+    );
+    mount({ initial });
+    click('지우기');
+    click('지우기');
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      '덮으며를 지우지 못했어요. 잠시 뒤 다시 해 주세요.'
+    );
+  });
+
+  it('기본 초점: 열면 입력, 버리기 확인은 계속 쓰기, 돌아오면 입력, 지우기 확인은 그대로 두기', () => {
+    mount({ initial });
+    expect(document.activeElement).toBe(field());
+    type('바꿈');
+    click('닫기');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: '계속 쓰기' }));
+    click('계속 쓰기');
+    expect(document.activeElement).toBe(field());
+    click('지우기');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: '그대로 두기' }));
+  });
+
+  it('닫았다 다시 열면 입력과 확인 상태가 initial로 돌아간다', () => {
+    const props = { open: true, onClose, userBookId: 'ub1', initial, onSaved, onDeleted };
+    const view = render(h(ClosingSheet, props));
+    type('바꿈');
+    click('닫기');
+    expect(screen.getByText('쓰던 글을 버릴까요?')).toBeTruthy();
+    view.rerender(h(ClosingSheet, { ...props, open: false }));
+    view.rerender(h(ClosingSheet, props));
+    expect(screen.queryByText('쓰던 글을 버릴까요?')).toBeNull();
+    expect(field().value).toBe('예전 글');
+  });
+
+  it('세션이 만료되면 문구 없이 그대로 둔다', async () => {
+    vi.mocked(client.saveBookClosing).mockRejectedValue(new SessionExpiredError());
+    mount();
+    type('글');
+    click('남기기');
+    await waitFor(() => expect(client.saveBookClosing).toHaveBeenCalled());
+    await act(async () => {});
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(field().value).toBe('글');
+  });
+
+  it('저장 중에는 닫기를 무시한다', async () => {
+    let resolve!: (v: OwnBookClosing) => void;
+    vi.mocked(client.saveBookClosing).mockReturnValue(new Promise((r) => (resolve = r)));
+    mount();
+    type('글');
+    click('남기기');
+    click('닫기');
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.queryByText('쓰던 글을 버릴까요?')).toBeNull();
+    await act(async () => resolve(saved));
   });
 });
