@@ -200,7 +200,7 @@ delete from public.notifications where type in ('excerpt_like','excerpt_comment'
 
 설계는 [책의 문장·덮으며·해마다 일기장 설계](../superpowers/specs/2026-11-29-book-sentence-closing-yearly-design.md)의 덮으며 부분이다. 완독한 책 한 권마다 글 한 편(1~10,000자)을 남긴다. 책 상세 원고 흐름의 끝과 책별 발췌집의 판권장 앞에 놓인다. 기본은 친구에게 보이고, 글마다 나만 보기로 바꿀 수 있다.
 
-**친구에게 새로 보이는 것.** 글이 공개이고, 책이 완독이고, 둘이 수락된 친구일 때 그 글의 본문과 쓴 날(`body`, `createdAt`). 이 셋이 하나라도 맞지 않으면 친구 응답은 글 없는 책과 같다.
+**친구에게 새로 보이는 것.** 글이 공개이고, 책이 완독이고, 둘이 수락된 친구이고, 주인이 활성 계정일 때 그 글의 본문과 쓴 날(`body`, `createdAt`). 앞의 둘은 `get_book_closing`이, 뒤의 둘은 친구 판정 `is_friend_with`가 함께 본다. 탈퇴 유예 중인 주인의 글은 친구에게 `mode: "none"`이다. 이 가운데 하나라도 맞지 않으면 친구 응답은 글 없는 책과 같다.
 
 **친구에게 보이지 않는 것.** 나만 보기 글의 본문, 나만 보기 글이 있다는 사실, 공개 범위(`isPrivate`)와 고친 날(`updatedAt`). 나만 보기 글이 있는 책과 글이 없는 책, 완독을 취소한 책의 친구 응답은 글자 하나까지 같다(`mode: "friend"`, `closing: null`). 친구가 아닌 사람이나 없는 책에는 `mode: "none"`만 돌려준다.
 
@@ -212,7 +212,7 @@ delete from public.notifications where type in ('excerpt_like','excerpt_comment'
 
 **코드를 되돌릴 때.** 테이블과 함수는 남겨도 된다. 옛 코드는 읽지 않으므로 글은 어디에도 보이지 않는다.
 
-**확인한 것(코드).** `supabase/tests/book_closings_contract.sql`을 `supabase/tests/run-book-closings-contract.mjs`로 돌리도록 만들었다. 이 문서를 쓰는 작업에서는 실행하지 않았다.
+**확인한 것(코드).** `supabase/tests/book_closings_contract.sql`을 `supabase/tests/run-book-closings-contract.mjs`로 돌리도록 만들었다. 메모리 안의 격리된 DB 계약 테스트로 확인했다(`npm run test:db` 23/23, 이 러너 단독 실행도 통과). 탈퇴 유예 계정의 열람·쓰기·지우기 차단 경우도 이 테스트에 있다. 프로덕션 DB에서 확인한 것은 아니다.
 
 ### 미검증
 
