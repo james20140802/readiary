@@ -8,6 +8,7 @@ import { ChevronsUpDown } from 'lucide-react';
 import clsx from 'clsx';
 import { useActionLock } from '@/hooks/useActionLock';
 import BookClosingNote from '@/components/book-closing/BookClosingNote';
+import ClosingSheet from '@/components/book-closing/ClosingSheet';
 import BookSentencePicker, {
   PICKER_HEAD,
   PICKER_ROOT,
@@ -20,7 +21,7 @@ import { Leaf, Leaves } from '@/components/shell/Leaves';
 import { TopBarActions, useTopBar } from '@/components/shell/TopBarContext';
 import { SessionExpiredError } from '@/lib/api/fetch';
 import { isOwnPrivate, shownClosing } from '@/lib/book-closing/model';
-import type { BookClosing } from '@/lib/book-closing/types';
+import type { BookClosing, OwnBookClosing, OwnBookClosingText } from '@/lib/book-closing/types';
 import { BookSentenceSaveError, saveBookSentence } from '@/lib/book-sentence/client';
 import { bookFallbackNotice, slipEntry } from '@/lib/book-sentence/model';
 import type { BookSentence } from '@/lib/book-sentence/types';
@@ -119,6 +120,31 @@ export default function BookDetailContent({
     setPrevClosing(closing);
     setBookClosing(closing ?? null);
   }
+  // 덮으며 시트 — 닫는 동안 제목·초점이 바뀌지 않게 열 때의 모드와 글을 따로 붙들어 둔다.
+  const [closingSheet, setClosingSheet] = useState<'invite' | 'edit' | null>(null);
+  const [closingMode, setClosingMode] = useState<'invite' | 'edit'>('edit');
+  const [closingInitial, setClosingInitial] = useState<OwnBookClosingText | null>(null);
+  const openClosing = (mode: 'invite' | 'edit') => {
+    setClosingMode(mode);
+    setClosingInitial(bookClosing?.mode === 'own' ? bookClosing.closing : null);
+    setClosingSheet(mode);
+  };
+  const handleClosingSaved = (next: OwnBookClosing) => {
+    const edited = closingInitial !== null;
+    setBookClosing(next);
+    setClosingSheet(null);
+    toast.success(
+      edited ? '덮으며를 고쳤어요.' : '덮으며 남겼어요.',
+      next.closing?.isPrivate ? { description: '나만 보여요' } : undefined
+    );
+    router.refresh();
+  };
+  const handleClosingDeleted = (next: OwnBookClosing) => {
+    setBookClosing(next);
+    setClosingSheet(null);
+    toast.success('덮으며 남긴 글을 지웠어요.');
+    router.refresh();
+  };
   const [prevFinished, setPrevFinished] = useState(userBook.is_finished);
   if (userBook.is_finished !== prevFinished) {
     setPrevFinished(userBook.is_finished);
@@ -202,7 +228,11 @@ export default function BookDetailContent({
     onFinish: () => {
       setIsFinished(true);
       setFinishOpen(false);
-      toast.success('다 읽은 책으로 꽂았어요.');
+      if (bookClosing?.mode === 'own' && bookClosing.closing === null) {
+        openClosing('invite');
+      } else {
+        toast.success('다 읽은 책으로 꽂았어요.');
+      }
     },
   });
 
@@ -413,6 +443,11 @@ export default function BookDetailContent({
               unfinishAction={finishAction}
               bookmark={{ userId, picked: bookmarked, onChange: setBookmarked }}
               onPickSentence={quoteCount >= 2 ? () => setPicking(true) : undefined}
+              closing={
+                isFinished && bookClosing?.mode === 'own'
+                  ? { has: !!bookClosing.closing, onOpen: () => openClosing('edit') }
+                  : undefined
+              }
             />
           }
           stack={stack}
@@ -448,6 +483,15 @@ export default function BookDetailContent({
               {finishing ? '꽂는 중…' : '다 읽었어요'}
             </button>
           </Sheet>
+          <ClosingSheet
+            open={closingSheet !== null}
+            onClose={() => setClosingSheet(null)}
+            userBookId={id}
+            initial={closingInitial}
+            invite={closingMode === 'invite'}
+            onSaved={handleClosingSaved}
+            onDeleted={handleClosingDeleted}
+          />
           <EntryEditSheet
             entry={editingEntry}
             bookId={book_id}
