@@ -11,6 +11,7 @@ const entryResult = vi.fn();
 const pickResult = vi.fn();
 const pickFilters: [string, unknown][] = [];
 const profileResult = vi.fn();
+const bookPickResult = vi.fn();
 
 function from(table: string) {
   const chain: Record<string, unknown> = {};
@@ -25,7 +26,9 @@ function from(table: string) {
       ? pickResult()
       : table === 'profiles'
         ? profileResult()
-        : entryResult();
+        : table === 'book_sentence_picks'
+          ? bookPickResult()
+          : entryResult();
   return chain;
 }
 
@@ -53,6 +56,7 @@ beforeEach(() => {
   pickFilters.length = 0;
   pickResult.mockReset().mockResolvedValue({ data: null, error: null });
   profileResult.mockReset().mockResolvedValue({ data: { featured_entry_id: null }, error: null });
+  bookPickResult.mockReset().mockResolvedValue({ data: null, error: null });
   vi.mocked(createSupabaseServerClient).mockResolvedValue({ from } as never);
 });
 
@@ -108,5 +112,32 @@ describe('fetchEntryDetail — 표지 문장', () => {
     const detail = await fetchEntryDetail('e1');
     expect(detail?.entry.id).toBe('e1');
     expect(detail?.isCoverQuote).toBe(false);
+  });
+});
+
+describe('fetchEntryDetail — 이 책의 문장', () => {
+  it('이 책의 문장으로 고른 기록이 이 기록이면 true, 다른 기록이거나 고르지 않았으면 false', async () => {
+    expect((await fetchEntryDetail('e1'))?.isBookSentence).toBe(false);
+    bookPickResult.mockResolvedValue({ data: { entry_id: 'other' }, error: null });
+    expect((await fetchEntryDetail('e1'))?.isBookSentence).toBe(false);
+    bookPickResult.mockResolvedValue({ data: { entry_id: 'e1' }, error: null });
+    expect((await fetchEntryDetail('e1'))?.isBookSentence).toBe(true);
+  });
+
+  it('문장이 지워진 기록은 이 책의 문장이 아니다', async () => {
+    entryResult.mockResolvedValue(entry({ quote: ' ', note: '생각' }));
+    bookPickResult.mockResolvedValue({ data: { entry_id: 'e1' }, error: null });
+    expect((await fetchEntryDetail('e1'))?.isBookSentence).toBe(false);
+  });
+
+  it('선택을 읽지 못해도 기록은 보이고 false다', async () => {
+    bookPickResult.mockResolvedValue({ data: null, error: { code: 'XX000' } });
+    const detail = await fetchEntryDetail('e1');
+    expect(detail?.entry.id).toBe('e1');
+    expect(detail?.isBookSentence).toBe(false);
+  });
+
+  it('책 칸을 함께 넘긴다', async () => {
+    expect((await fetchEntryDetail('e1'))?.userBookId).toBe('ub1');
   });
 });

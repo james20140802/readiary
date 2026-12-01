@@ -149,7 +149,7 @@ export default function FeaturedQuoteSelection({ userId, value, onChange, disabl
   return (
     <>
       <ProfileSelection
-        label="표지 문장"
+        label="프로필 문장"
         options={options}
         selectedOption={selected}
         selectedLoading={Boolean(value && selected?.id !== value && selectedFailureId !== value)}

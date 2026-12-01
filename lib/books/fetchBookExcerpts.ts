@@ -9,6 +9,7 @@ export interface BookExcerptEntry {
 }
 
 export interface BookExcerptsData {
+  userBookId: string;
   bookTitle: string;
   author: string | null;
   isFinished: boolean;
@@ -53,6 +54,7 @@ export async function fetchBookExcerpts(bookId: string): Promise<BookExcerptsDat
   if (entriesError) return null;
 
   return {
+    userBookId: userBook.id,
     bookTitle: userBook.book.title,
     author: userBook.book.author,
     isFinished: userBook.is_finished ?? false,

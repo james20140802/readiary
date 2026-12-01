@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment } from 'react';
+import { Fragment, useCallback, useEffect, useRef } from 'react';
 import { Dialog, DialogPanel, DialogTitle } from '@headlessui/react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useMediaQuery } from 'react-responsive';
@@ -15,6 +15,8 @@ interface SheetProps {
   closeLabel?: string;
   /** 머리줄 제목이 없을 때 대화상자 이름으로 읽힌다 */
   ariaLabel?: string;
+  /** 닫히는 움직임까지 끝난 뒤 — 배경 inert와 초점 되돌리기가 풀린 다음이다 */
+  onAfterClose?: () => void;
   children: React.ReactNode;
 }
 
@@ -29,9 +31,22 @@ export default function Sheet({
   title,
   closeLabel = '닫기',
   ariaLabel,
+  onAfterClose,
   children,
 }: SheetProps) {
   const isDesktop = useMediaQuery({ minWidth: 1024 });
+  // 빠지는 Dialog 안에서는 open이 옛 값으로 얼어 있으므로 지금 값은 여기서 쥔다
+  const latest = useRef({ open, onAfterClose });
+  useEffect(() => {
+    latest.current = { open, onAfterClose };
+  });
+  // AnimatePresence의 onExitComplete는 Dialog가 실제로 빠지기 전에 불린다 — 그때 옮긴 초점은
+  // Headless UI가 빠지면서(마이크로태스크) 여는 단추로 도로 가져간다. 그래서 빠진 다음 차례에 부른다.
+  const afterUnmount = useCallback(() => {
+    setTimeout(() => {
+      if (!latest.current.open) latest.current.onAfterClose?.();
+    }, 0);
+  }, []);
 
   return (
     <AnimatePresence>
@@ -45,6 +60,7 @@ export default function Sheet({
           className="relative z-[100]"
         >
           <InertBackground />
+          <OnUnmount run={afterUnmount} />
           <motion.div
             aria-hidden
             initial={{ opacity: 0 }}
@@ -96,4 +112,10 @@ export default function Sheet({
       )}
     </AnimatePresence>
   );
+}
+
+/** Dialog와 함께 빠질 때 run을 부른다 */
+function OnUnmount({ run }: { run: () => void }) {
+  useEffect(() => run, [run]);
+  return null;
 }

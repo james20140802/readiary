@@ -1,9 +1,10 @@
 {
-  "_captured": "2026-10-30 (functions re-checked 2026-11-02 after get_entry_months), read-only pg_catalog/information_schema queries against project piqlggyuhhicnjywombg (production). See docs/operations/supabase-api-grants.md. Plus the monthly excerpt migrations (20261106090000 onward) as expected values: not applied to production yet (see the doc). The account deletion migrations (20261112090000, 20261112091000, 20261112092000) were applied on 2026-11-12 and their counts were checked read-only (see the doc). The monthly sentence migration (20261113090000) was applied on 2026-11-13 and its tables, policies, grants and function signatures were checked read-only (see the doc). The sentence debate migration (20261117090000) was applied on 2026-11-19 and its tables, grants, policies (none) and function signatures were checked read-only (see the doc). The sentence debate notification and push migrations (20261120100000, 20261120110000) were applied on 2026-11-20 and their columns, constraints, indexes, policy, grants and function bodies were checked read-only (see the doc). Plus the photo text migration (20261120120000) as expected values: not applied to production yet.",
+  "_captured": "2026-10-30 (functions re-checked 2026-11-02 after get_entry_months), read-only pg_catalog/information_schema queries against project piqlggyuhhicnjywombg (production). See docs/operations/supabase-api-grants.md. Plus the monthly excerpt migrations (20261106090000 onward) as expected values: not applied to production yet (see the doc). The account deletion migrations (20261112090000, 20261112091000, 20261112092000) were applied on 2026-11-12 and their counts were checked read-only (see the doc). The monthly sentence migration (20261113090000) was applied on 2026-11-13 and its tables, policies, grants and function signatures were checked read-only (see the doc). The sentence debate migration (20261117090000) was applied on 2026-11-19 and its tables, grants, policies (none) and function signatures were checked read-only (see the doc). The sentence debate notification and push migrations (20261120100000, 20261120110000) were applied on 2026-11-20 and their columns, constraints, indexes, policy, grants and function bodies were checked read-only (see the doc). Plus the photo text migration (20261120120000) as expected values: not applied to production yet. Plus the book sentence migration (20261129090000) as expected values: not applied to production yet.",
   "tables": [
     "account_deletion_purges",
     "account_deletions",
     "book_registration_requests",
+    "book_sentence_picks",
     "books",
     "comments",
     "debate_answers",
@@ -46,6 +47,12 @@
       ["requested_at", "timestamp with time zone", "NO", "now()"],
       ["purge_after", "timestamp with time zone", "NO", null],
       ["last_attempt_at", "timestamp with time zone", "YES", null]
+    ],
+    "book_sentence_picks": [
+      ["user_book_id", "uuid", "NO", null],
+      ["user_id", "uuid", "NO", null],
+      ["entry_id", "uuid", "NO", null],
+      ["created_at", "timestamp with time zone", "NO", "now()"]
     ],
     "book_registration_requests": [
       ["user_id", "uuid", "NO", null],
@@ -341,6 +348,24 @@
         "account_deletions_user_id_fkey",
         "f",
         "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+      ]
+    ],
+    "book_sentence_picks": [
+      ["book_sentence_picks_pkey", "p", "PRIMARY KEY (user_book_id)"],
+      [
+        "book_sentence_picks_user_book_id_fkey",
+        "f",
+        "FOREIGN KEY (user_book_id) REFERENCES user_books(id) ON DELETE CASCADE"
+      ],
+      [
+        "book_sentence_picks_user_id_fkey",
+        "f",
+        "FOREIGN KEY (user_id) REFERENCES profiles(id) ON DELETE CASCADE"
+      ],
+      [
+        "book_sentence_picks_entry_id_fkey",
+        "f",
+        "FOREIGN KEY (entry_id) REFERENCES entries(id) ON DELETE CASCADE"
       ]
     ],
     "book_registration_requests": [
@@ -864,6 +889,11 @@
     "account_deletion_purges": ["account_deletion_purges_pkey"],
     "account_deletions": ["account_deletions_pkey"],
     "book_registration_requests": ["book_registration_requests_pkey"],
+    "book_sentence_picks": [
+      "book_sentence_picks_entry_id_idx",
+      "book_sentence_picks_pkey",
+      "book_sentence_picks_user_id_idx"
+    ],
     "books": ["books_isbn_key", "books_pkey"],
     "comments": ["comments_pkey", "idx_comments_entry_id", "idx_comments_parent_id"],
     "email_consent_events": ["email_consent_events_pkey"],
@@ -949,6 +979,7 @@
     "account_deletion_purges",
     "account_deletions",
     "book_registration_requests",
+    "book_sentence_picks",
     "books",
     "comments",
     "debate_answers",
@@ -995,6 +1026,11 @@
     "book_registration_requests": {
       "anon": [],
       "authenticated": ["insert", "select"],
+      "service_role": ["delete", "insert", "select", "update"]
+    },
+    "book_sentence_picks": {
+      "anon": [],
+      "authenticated": ["select"],
       "service_role": ["delete", "insert", "select", "update"]
     },
     "books": {
@@ -1314,7 +1350,8 @@
     ["user_books", "user_books_update_own", "UPDATE", "{authenticated}"],
     ["user_books", "user_books_update_requires_active", "UPDATE", "{authenticated}"],
     ["notifications", "notifications_hide_unviewable_debate", "SELECT", "{authenticated}"],
-    ["photo_text_consents", "photo_text_consents_owner", "SELECT", "{authenticated}"]
+    ["photo_text_consents", "photo_text_consents_owner", "SELECT", "{authenticated}"],
+    ["book_sentence_picks", "book_sentence_picks_select_own", "SELECT", "{authenticated}"]
   ],
   "functions": [
     [
@@ -1454,7 +1491,10 @@
     ["begin_photo_text_read", "p_version integer"],
     ["photo_text_consented", "p_version integer"],
     ["set_photo_text_consent", "p_version integer"],
-    ["withdraw_photo_text_consent", ""]
+    ["withdraw_photo_text_consent", ""],
+    ["book_sentence_resolve", "p_owner uuid, p_user_book_ids uuid[], p_friend boolean"],
+    ["get_book_sentence", "p_user_book_id uuid"],
+    ["set_book_sentence", "p_user_book_id uuid, p_entry_id uuid"]
   ],
   "excludedFunctions": {
     "rls_auto_enable": "Supabase 플랫폼이 붙이는 이벤트 트리거 함수(새 테이블에 RLS를 자동으로 켠다). 앱 마이그레이션이 만들지 않고, PGlite는 이벤트 트리거를 지원하지 않아 체인 테스트에서 제외한다."

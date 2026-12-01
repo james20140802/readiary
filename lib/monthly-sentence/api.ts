@@ -13,13 +13,18 @@ const MESSAGES: Record<string, string> = {
   invalid_month: '달을 확인해 주세요.',
   invalid_entry: '고를 수 없는 기록이에요.',
   invalid_rule: '기준을 확인해 주세요.',
+  invalid_book: '책을 확인해 주세요.',
 };
 
 /** 알려진 예외는 400으로, 나머지는 fallback 문구와 500으로. 로그에는 오류 코드만 남긴다. */
-export function rpcFailure(error: { message?: string; code?: string }, fallback: string) {
+export function rpcFailure(
+  error: { message?: string; code?: string },
+  fallback: string,
+  label = 'Monthly sentence API failed:'
+) {
   const known = MESSAGES[error.message ?? ''];
   if (known) return badRequest(known);
-  console.error('Monthly sentence API failed:', error.code);
+  console.error(label, error.code);
   return NextResponse.json({ error: fallback }, { status: 500, headers: sentenceHeaders });
 }
 

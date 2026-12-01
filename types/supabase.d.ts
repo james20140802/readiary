@@ -195,6 +195,27 @@ export type Database = {
           },
         ];
       };
+      book_sentence_picks: {
+        Row: { user_book_id: string; user_id: string; entry_id: string; created_at: string };
+        Insert: { user_book_id: string; user_id: string; entry_id: string; created_at?: string };
+        Update: { user_book_id?: string; user_id?: string; entry_id?: string; created_at?: string };
+        Relationships: [
+          {
+            foreignKeyName: 'book_sentence_picks_user_book_id_fkey';
+            columns: ['user_book_id'];
+            isOneToOne: true;
+            referencedRelation: 'user_books';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'book_sentence_picks_entry_id_fkey';
+            columns: ['entry_id'];
+            isOneToOne: false;
+            referencedRelation: 'entries';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       monthly_sentence_picks: {
         Row: { user_id: string; month: string; entry_id: string; created_at: string };
         Insert: { user_id: string; month: string; entry_id: string; created_at?: string };
@@ -780,6 +801,11 @@ export type Database = {
         Returns: Json;
       };
       set_monthly_sentence_rule: { Args: { p_rule: string }; Returns: undefined };
+      get_book_sentence: { Args: { p_user_book_id: string }; Returns: Json };
+      set_book_sentence: {
+        Args: { p_user_book_id: string; p_entry_id: string | null };
+        Returns: Json;
+      };
       begin_photo_text_read: { Args: { p_version: number }; Returns: string };
       photo_text_consented: { Args: { p_version: number }; Returns: boolean };
       set_photo_text_consent: { Args: { p_version: number }; Returns: undefined };

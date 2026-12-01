@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createElement as h } from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Sheet from '../Sheet';
 
@@ -56,5 +56,65 @@ describe('Sheet', () => {
   it('닫혀 있으면 그리지 않는다', () => {
     render(h(Sheet, { open: false, onClose: () => {}, title: 'x', children: 'y' }));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('Sheet onAfterClose', () => {
+  const setup = (onAfterClose: () => void) => {
+    const trigger = document.createElement('button');
+    trigger.textContent = '열기';
+    const target = document.createElement('button');
+    target.textContent = '다음 자리';
+    document.body.append(trigger, target);
+    trigger.focus();
+    const view = render(
+      h(Sheet, {
+        open: true,
+        onClose: () => {},
+        ariaLabel: '메뉴',
+        onAfterClose,
+        children: h('button', null, '안'),
+      })
+    );
+    const close = () =>
+      view.rerender(
+        h(Sheet, {
+          open: false,
+          onClose: () => {},
+          ariaLabel: '메뉴',
+          onAfterClose,
+          children: h('button', null, '안'),
+        })
+      );
+    return {
+      trigger,
+      target,
+      close,
+      done: () => {
+        trigger.remove();
+        target.remove();
+      },
+    };
+  };
+
+  it('열기만 하면 부르지 않는다', async () => {
+    const onAfterClose = vi.fn();
+    const { done } = setup(onAfterClose);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(onAfterClose).not.toHaveBeenCalled();
+    done();
+  });
+
+  it('다 닫히고 초점 되돌리기가 끝난 뒤에 부른다 — 거기서 옮긴 초점을 시트가 도로 가져가지 않는다', async () => {
+    let target: HTMLElement | null = null;
+    const onAfterClose = vi.fn(() => target?.focus());
+    const s = setup(onAfterClose);
+    target = s.target;
+    s.close();
+    await waitFor(() => expect(onAfterClose).toHaveBeenCalledTimes(1), { timeout: 2000 });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(s.target);
+    s.done();
   });
 });

@@ -18,6 +18,7 @@ import { Profile } from '@/types/profile';
 import SocialActionBar from '../social/SocialActionBar';
 import FriendProfileHeader from '../social/FriendProfileHeader';
 import ShareEntrySheet from '@/components/entries/ShareEntrySheet';
+import EntryBookSentenceAction from '@/components/book-sentence/EntryBookSentenceAction';
 import EntrySentenceAction from '@/components/monthly-sentence/EntrySentenceAction';
 import Button from '../ui/Button';
 import CommentSection from '../comments/CommentSection';
@@ -36,8 +37,12 @@ interface Props {
   openComposer?: boolean;
   /** 이 기록을 그 달의 문장으로 골랐는가(내 기록만) */
   isMonthlySentence?: boolean;
-  /** 이 기록의 문장이 내 책의 표지 문장인가(내 기록만) */
+  /** 이 기록의 문장이 프로필 문장인가(내 기록만) */
   isCoverQuote?: boolean;
+  /** 이 기록의 문장이 이 책의 문장인가(내 기록만) */
+  isBookSentence?: boolean;
+  /** 이 기록이 속한 내 책 칸(내 기록만) */
+  userBookId?: string;
 }
 
 const MENU_ROW =
@@ -56,6 +61,8 @@ export default function EntryDetailContent({
   openComposer = false,
   isMonthlySentence = false,
   isCoverQuote = false,
+  isBookSentence = false,
+  userBookId,
 }: Props) {
   const enabled = useReflectionFeature();
   const router = useRouter();
@@ -63,6 +70,7 @@ export default function EntryDetailContent({
   const [shareOpen, setShareOpen] = useState(false);
   const [monthlySentence, setMonthlySentence] = useState(isMonthlySentence);
   const [coverQuote, setCoverQuote] = useState(isCoverQuote);
+  const [bookSentence, setBookSentence] = useState(isBookSentence);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const deletion = useActionLock();
   const isDeleting = deletion.busy;
@@ -182,6 +190,17 @@ export default function EntryDetailContent({
                 onChange={setMonthlySentence}
                 className={MENU_ROW}
               />
+              {userBookId && (
+                <EntryBookSentenceAction
+                  entryId={entry.id}
+                  userBookId={userBookId}
+                  quote={entry.quote}
+                  picked={bookSentence}
+                  onStart={() => setMenuOpen(false)}
+                  onChange={setBookSentence}
+                  className={MENU_ROW}
+                />
+              )}
               <EntryCoverAction
                 entryId={entry.id}
                 userId={currentUserId}

@@ -50,8 +50,8 @@ export async function fetchEntryDetail(entryId: string): Promise<EntryDetailData
 
   // 이 기록을 그 달의 문장으로 골랐는가 — 날짜가 다른 달로 옮겨졌거나 문장이 지워진 선택은 무효다(DB의 읽기 규칙과 같다).
   // 곁다리라 읽지 못해도 기록은 그대로 보인다.
-  // 내 책의 표지 문장이 이 기록인가도 같은 곁다리다 — 읽지 못하면 아닌 것으로 본다.
-  const [{ data: pick }, { data: cover }] = await Promise.all([
+  // 프로필 문장이 이 기록인가도 같은 곁다리다 — 읽지 못하면 아닌 것으로 본다.
+  const [{ data: pick }, { data: cover }, { data: bookPick }] = await Promise.all([
     supabase
       .from('monthly_sentence_picks')
       .select('month')
@@ -60,10 +60,17 @@ export async function fetchEntryDetail(entryId: string): Promise<EntryDetailData
       .eq('month', `${data.date.slice(0, 7)}-01`)
       .maybeSingle(),
     supabase.from('profiles').select('featured_entry_id').eq('id', user.id).maybeSingle(),
+    // 이 책의 문장으로 고른 기록 — 책마다 하나다
+    supabase
+      .from('book_sentence_picks')
+      .select('entry_id')
+      .eq('user_book_id', data.user_book_id)
+      .maybeSingle(),
   ]);
   const hasQuote = !!data.quote?.trim();
   const isMonthlySentence = !!pick && hasQuote;
   const isCoverQuote = cover?.featured_entry_id === data.id && hasQuote;
+  const isBookSentence = bookPick?.entry_id === data.id && hasQuote;
 
   const isLiked = data.likes?.some((like) => like.user_id === user.id) ?? false;
   const likeCount = data.likes?.length ?? 0;
@@ -86,5 +93,7 @@ export async function fetchEntryDetail(entryId: string): Promise<EntryDetailData
     initialCommentCount: data.comments[0]?.count ?? 0,
     isMonthlySentence,
     isCoverQuote,
+    isBookSentence,
+    userBookId: data.user_book_id,
   };
 }

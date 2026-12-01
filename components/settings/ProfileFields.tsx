@@ -176,7 +176,7 @@ export function ProfileFieldsView(props: ProfileFieldsViewProps) {
   );
 }
 
-/** 내 책의 표지 구역 — 표지 문장과 책갈피를 고른다. 고른 것은 프로필과 함께 저장된다 */
+/** 프로필 표지 구역 — 프로필 문장과 책갈피를 고른다. 고른 것은 프로필과 함께 저장된다 */
 export function CoverFieldsView({
   quotePicker,
   bookmarkPicker,
@@ -193,7 +193,7 @@ export function CoverFieldsView({
   return (
     <div>
       <Meta className="mt-1">‘나’ 화면 첫 장과 판권 장에 들어가요.</Meta>
-      <SubLabel className="mt-[18px]">표지 문장</SubLabel>
+      <SubLabel className="mt-[18px]">프로필 문장</SubLabel>
       {quotePicker}
       <SubLabel className="mt-[18px]">책갈피 · 다 읽은 책 중 하나</SubLabel>
       <Meta className="mt-1 text-[13px]">책갈피를 누르면 그 책의 발췌집이 열려요.</Meta>

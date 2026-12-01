@@ -58,6 +58,8 @@ revoke all on function public.monthly_sentence_reflections_on(uuid) from public,
 -- 내부 함수: 한 사람의 달 범위에서 달마다 문장 하나. 후보가 있는 달만 돌려준다.
 -- p_friend면 공개 기록만 후보이고, 공유 중인 발췌집만 표지가 되며, 친구가 읽을 수 있는 생각만 센다.
 -- 보는 사람이 누구인지는 확인하지 않는다. 확인은 공개 RPC의 몫이라 아무도 직접 부르지 못한다.
+-- 자동 기준의 식(cfg·scored·auto)은 public.book_sentence_resolve(20261129090000)와 쌍둥이다.
+-- 한쪽의 점수·동점 순서를 바꾸면 다른 쪽도 함께 바꾼다.
 create function public.monthly_sentence_resolve(p_owner uuid, p_from date, p_to date, p_friend boolean)
 returns table (month_start date, entry_id uuid, source text)
 language sql stable security definer set search_path = '' as $$

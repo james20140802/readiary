@@ -27,12 +27,12 @@ export function DiarySettingsView({
   return (
     <SettingsSection id="diary" title="일기장">
       <Meta className="mt-2">
-        달마다 한 문장을 직접 고르지 않은 달에는 이 기준으로 문장이 놓여요.
+        달마다 한 문장과 이 책의 문장을 직접 고르지 않으면 이 기준으로 문장이 놓여요.
       </Meta>
       {rules ? (
         <div
           role="radiogroup"
-          aria-label="고르지 않은 달을 채우는 기준"
+          aria-label="고르지 않은 달과 책을 채우는 기준"
           className="mt-3.5 flex flex-wrap gap-2"
         >
           {rules.map((option) => (
@@ -56,7 +56,7 @@ export function DiarySettingsView({
   );
 }
 
-/** 설정의 일기장 구역 — 달마다 한 문장에서 고르지 않은 달을 채우는 기준. 고르면 바로 저장한다. */
+/** 설정의 일기장 구역 — 달마다 한 문장과 이 책의 문장에서 고르지 않은 달과 책을 채우는 기준. 고르면 바로 저장한다. */
 export default function DiarySettings({ initial }: { initial: SentenceRuleSetting | null }) {
   const router = useRouter();
   const [rule, setRule] = useState(initial?.rule ?? null);

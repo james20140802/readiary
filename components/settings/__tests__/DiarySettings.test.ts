@@ -26,10 +26,18 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe('DiarySettings — 고르지 않은 달을 채우는 기준', () => {
+describe('DiarySettings — 고르지 않은 달과 책을 채우는 기준', () => {
   it('세 기준을 보이고 지금 기준이 골라져 있다', () => {
     show({ rule: 'likes', reflectionsOn: true });
     expect(screen.getByRole('heading', { name: '일기장' })).toBeTruthy();
+    expect(
+      screen.getByText(
+        '달마다 한 문장과 이 책의 문장을 직접 고르지 않으면 이 기준으로 문장이 놓여요.'
+      )
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('radiogroup', { name: '고르지 않은 달과 책을 채우는 기준' })
+    ).toBeTruthy();
     const radios = screen.getAllByRole('radio');
     expect(radios.map((r) => r.textContent)).toEqual([
       '좋아요 많은 문장',

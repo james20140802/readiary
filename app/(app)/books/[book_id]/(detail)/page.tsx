@@ -2,6 +2,7 @@ import { getServerUser } from '@/lib/supabase/getServerUser';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { redirect, notFound } from 'next/navigation';
 import { fetchBookDetail } from '@/lib/books/fetchBookDetail';
+import { fetchBookSentence } from '@/lib/book-sentence/server';
 import BookDetailContent from '@/components/books/BookDetailContent';
 
 interface Props {
@@ -28,9 +29,13 @@ export default async function BookDetailPage({ params }: Props) {
   const { userBook, entries } = data;
   if (!userBook.books) return notFound();
 
+  // 이 책의 문장은 user_books.id가 있어야 물을 수 있다 — 읽지 못해도 책은 그대로 열린다(최근 기록)
+  const sentence = await fetchBookSentence(userBook.id);
+
   return (
     <BookDetailContent
       userBook={userBook}
+      sentence={sentence}
       entries={entries}
       userId={user.id}
       isBookmarked={profile?.bookmark_user_book_id === userBook.id}

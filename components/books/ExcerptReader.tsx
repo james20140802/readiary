@@ -24,6 +24,8 @@ interface ExcerptReaderProps {
   entryDates: string[];
   /** 책 한 권으로 가는 링크('책 펼치기') */
   bookId?: string;
+  /** 이 책의 문장 — 표제지에 놓는다. 없으면 표제지는 그대로 */
+  coverQuote?: string | null;
   /** 견본에서 날짜를 고정할 때 */
   today?: string;
 }
@@ -40,6 +42,7 @@ export default function ExcerptReader({
   quotes,
   entryDates,
   bookId,
+  coverQuote,
   today: todayProp,
 }: ExcerptReaderProps) {
   useTopBar({ title: '발췌집', back: { href: '/books', label: '책장' } });
@@ -78,6 +81,19 @@ export default function ExcerptReader({
             <div data-skeleton className="mt-2 font-sans text-[16px] font-medium text-ink-sub">
               {author}
             </div>
+          )}
+          {coverQuote && (
+            <blockquote data-cover-quote className="mt-[26px] flex flex-col lg:items-start">
+              <LineClamp
+                lines={6}
+                className={clsx(
+                  'whitespace-pre-wrap break-words font-serif tracking-[-0.01em] text-ink',
+                  COVER_QUOTE_TEXT[quoteTier(coverQuote)]
+                )}
+              >
+                {coverQuote}
+              </LineClamp>
+            </blockquote>
           )}
           {has && (
             <p
@@ -133,6 +149,7 @@ export default function ExcerptReader({
           author={author}
           quotes={quotes}
           entryDates={entryDates}
+          coverQuote={coverQuote}
           open={exportOpen}
           onOpenChange={setExportOpen}
           hideTrigger
@@ -141,6 +158,14 @@ export default function ExcerptReader({
     </>
   );
 }
+
+/** 표제지의 이 책의 문장 — 제목(30px)보다 작게, 길수록 더 작게 */
+const COVER_QUOTE_TEXT: Record<QuoteTier, string> = {
+  lg: 'text-[22px] font-semibold leading-[1.65]',
+  md: 'text-[19px] font-semibold leading-[1.65]',
+  sm: 'text-[17px] font-semibold leading-[1.65]',
+  xs: 'text-[15px] font-normal leading-[1.7]',
+};
 
 const LINK = 'min-h-10 font-sans text-[15px] font-semibold';
 
