@@ -14,6 +14,8 @@ const MESSAGES: Record<string, string> = {
   invalid_entry: '고를 수 없는 기록이에요.',
   invalid_rule: '기준을 확인해 주세요.',
   invalid_book: '책을 확인해 주세요.',
+  not_finished: '다 읽은 책에만 남길 수 있어요.',
+  invalid_body: '글을 확인해 주세요. 10,000자까지 남길 수 있어요.',
 };
 
 /** 알려진 예외는 400으로, 나머지는 fallback 문구와 500으로. 로그에는 오류 코드만 남긴다. */
