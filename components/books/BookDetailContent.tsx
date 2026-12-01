@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { ChevronsUpDown } from 'lucide-react';
 import clsx from 'clsx';
 import { useActionLock } from '@/hooks/useActionLock';
+import BookClosingNote from '@/components/book-closing/BookClosingNote';
 import BookSentencePicker, {
   PICKER_HEAD,
   PICKER_ROOT,
@@ -18,6 +19,8 @@ import Sheet from '@/components/ui/Sheet';
 import { Leaf, Leaves } from '@/components/shell/Leaves';
 import { TopBarActions, useTopBar } from '@/components/shell/TopBarContext';
 import { SessionExpiredError } from '@/lib/api/fetch';
+import { isOwnPrivate, shownClosing } from '@/lib/book-closing/model';
+import type { BookClosing } from '@/lib/book-closing/types';
 import { BookSentenceSaveError, saveBookSentence } from '@/lib/book-sentence/client';
 import { bookFallbackNotice, slipEntry } from '@/lib/book-sentence/model';
 import type { BookSentence } from '@/lib/book-sentence/types';
@@ -42,6 +45,8 @@ interface Props {
   isBookmarked?: boolean;
   /** 이 책의 문장 — 표지 위 간지에 놓을 기록. 없으면 가장 최근 기록 */
   sentence?: BookSentence | null;
+  /** 덮으며 — 읽어 오지 못했으면 null */
+  closing?: BookClosing | null;
 }
 
 type Order = 'desc' | 'asc';
@@ -84,6 +89,7 @@ export default function BookDetailContent({
   friendProfile,
   isBookmarked = false,
   sentence,
+  closing,
 }: Props) {
   const router = useRouter();
   const finishAction = useActionLock();
@@ -105,6 +111,13 @@ export default function BookDetailContent({
   if (sentence !== prevSentence) {
     setPrevSentence(sentence);
     setBookSentence(sentence ?? null);
+  }
+  // 덮으며도 서버 props를 따른다. 쓰기·고치기는 저장한 값을 먼저 반영한다.
+  const [bookClosing, setBookClosing] = useState(closing ?? null);
+  const [prevClosing, setPrevClosing] = useState(closing);
+  if (closing !== prevClosing) {
+    setPrevClosing(closing);
+    setBookClosing(closing ?? null);
   }
   const [prevFinished, setPrevFinished] = useState(userBook.is_finished);
   if (userBook.is_finished !== prevFinished) {
@@ -280,6 +293,15 @@ export default function BookDetailContent({
     </div>
   );
 
+  const closingText = shownClosing(bookClosing, isFinished);
+  const closingNote = closingText && !picking && (
+    <BookClosingNote
+      body={closingText.body}
+      createdAt={closingText.createdAt}
+      isPrivate={isOwnPrivate(bookClosing)}
+    />
+  );
+
   const manuscript = (desktop: boolean) => {
     let slips = 0;
     return (
@@ -363,6 +385,7 @@ export default function BookDetailContent({
             )}
           </>
         )}
+        {closingNote}
       </div>
     );
   };

@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { isFriendWith } from '@/lib/friends/isFriendWith';
 import { parseNicknameAndTagSlug } from '@/lib/social/invite';
 import FriendProfileHeader from '@/components/social/FriendProfileHeader';
+import { fetchBookClosing } from '@/lib/book-closing/server';
 import { fetchBookSentence } from '@/lib/book-sentence/server';
 import BookDetailContent from '@/components/books/BookDetailContent';
 
@@ -40,7 +41,11 @@ export default async function FriendBookDetailPage({ params }: FriendBookDetailP
 
   const { profile, book, entries } = data;
   // book.id는 친구의 user_books.id다 — 친구에게 보이는 문장만 돌아온다
-  const sentence = await fetchBookSentence(book.id);
+  // 덮으며도 곁다리 — 읽지 못해도 책은 열린다(친구에게 보이는 글만 돌아온다)
+  const [sentence, closing] = await Promise.all([
+    fetchBookSentence(book.id),
+    fetchBookClosing(book.id),
+  ]);
 
   return (
     <>
@@ -53,6 +58,7 @@ export default async function FriendBookDetailPage({ params }: FriendBookDetailP
           friendProfile={profile}
           isFriend
           sentence={sentence}
+          closing={closing}
         />
       </div>
     </>
