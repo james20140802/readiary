@@ -199,12 +199,12 @@ export default function ClosingSheet(props: {
 
 - [ ] **Step 1: 실패하는 테스트**(client mock, `@/components/ui/Sheet`는 `open`일 때 children과 제목을 그리고 `onClose`를 부를 닫기 버튼을 두는 간단한 mock):
   - 권유: 제목·라벨·`다음에`가 보이고, 빈 입력에서 `남기기`는 disabled.
-  - 글을 쓰고 `남기기` → `saveBookClosing('ub1', '글', false)` 한 번, `onSaved`가 응답 값으로 불린다. 저장이 끝나기 전에 한 번 더 눌러도 호출은 한 번.
+  - 글을 쓰고 `남기기` → `saveBookClosing('ub1', '글', false, null)` 한 번, `onSaved`가 응답 값으로 불린다. 저장이 끝나기 전에 한 번 더 눌러도 호출은 한 번.
   - 나만 보기를 켜고 남기면 세 번째 인자가 true.
   - 저장 실패(`BookClosingSaveError('다 읽은 책에만 남길 수 있어요.')`) → 그 문구가 alert로, 입력 값이 그대로.
   - 글을 쓴 뒤 닫기 → `쓰던 글을 버릴까요?`가 보이고 `onClose`는 아직 안 불림. `계속 쓰기` → 글이 그대로. `버리기` → `onClose`.
   - 아무것도 안 쓰고 `다음에` → 바로 `onClose`.
-  - 고치기: 입력에 `initial.body`, 버튼 `고쳐 남기기`·`지우기`. `지우기` → 확인 → `지우기` → `deleteBookClosing('ub1')`, `onDeleted`.
+  - 고치기: 입력에 `initial.body`, 버튼 `고쳐 남기기`·`지우기`. `지우기` → 확인 → `지우기` → `deleteBookClosing('ub1', initial.updatedAt)`, `onDeleted`.
   - `invite`가 아니면 `다음에`가 없다.
 - [ ] **Step 2:** `npx vitest run components/book-closing` → 실패 확인.
 - [ ] **Step 3:** 구현.
