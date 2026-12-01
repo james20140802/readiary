@@ -3,7 +3,7 @@ import { redirect, notFound } from 'next/navigation';
 import { fetchBookExcerpts } from '@/lib/books/fetchBookExcerpts';
 import { fetchBookSentence } from '@/lib/book-sentence/server';
 import { fetchBookClosing } from '@/lib/book-closing/server';
-import { shownClosing } from '@/lib/book-closing/model';
+import { isOwnPrivate, shownClosing } from '@/lib/book-closing/model';
 import { hasEntryContent } from '@/lib/entries/validation';
 import ExcerptReader from '@/components/books/ExcerptReader';
 
@@ -43,6 +43,8 @@ export default async function BookExcerptsPage({ params }: Props) {
     : null;
 
   const entryDates = data.entries.map((e) => e.date);
+  // 발췌집은 내 책에서만 열린다 — 나만 보기 글이면 날짜 곁에 적는다
+  const closingText = shownClosing(closingResult, true);
 
   return (
     <ExcerptReader
@@ -52,7 +54,7 @@ export default async function BookExcerptsPage({ params }: Props) {
       entryDates={entryDates}
       bookId={book_id}
       coverQuote={coverQuote}
-      closing={shownClosing(closingResult, true)}
+      closing={closingText && { ...closingText, isPrivate: isOwnPrivate(closingResult) }}
     />
   );
 }

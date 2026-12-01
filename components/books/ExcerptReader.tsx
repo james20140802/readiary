@@ -28,8 +28,8 @@ interface ExcerptReaderProps {
   bookId?: string;
   /** 이 책의 문장 — 표제지에 놓는다. 없으면 표제지는 그대로 */
   coverQuote?: string | null;
-  /** 덮으며 — 문장 묶음 뒤, 판권 앞에 한 장으로 놓는다. 없으면 지금 모양 그대로 */
-  closing?: BookClosingText | null;
+  /** 덮으며 — 문장 묶음 뒤, 판권 앞에 한 장으로 놓는다. 없으면 지금 모양 그대로. isPrivate는 내 글이 나만 보기일 때 */
+  closing?: (BookClosingText & { isPrivate?: boolean }) | null;
   /** 견본에서 날짜를 고정할 때 */
   today?: string;
 }
@@ -141,7 +141,10 @@ export default function ExcerptReader({
               <p className="mt-3 whitespace-pre-wrap break-words font-serif text-[17px] leading-[1.7] text-ink">
                 {closing.body}
               </p>
-              <div className="flex justify-end pt-3.5 font-mono text-[13px] font-medium text-ink-faint">
+              <div className="flex items-baseline justify-end gap-x-3 pt-3.5 font-mono text-[13px] font-medium text-ink-faint">
+                {closing.isPrivate && (
+                  <span className="font-sans text-[13px] font-medium">나만 보기</span>
+                )}
                 <time dateTime={closingDate(closing.createdAt)}>
                   {monthDay(closingDate(closing.createdAt), today)}
                 </time>

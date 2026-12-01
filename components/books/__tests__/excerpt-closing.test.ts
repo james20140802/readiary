@@ -65,6 +65,27 @@ describe('발췌집의 덮으며', () => {
     expect(section(nul.container)).toBeNull();
   });
 
+  it('내 글이 나만 보기면 날짜 곁에 나만 보기를 적는다', () => {
+    const { container } = render(
+      h(ExcerptReader, { ...base, closing: { ...closing, isPrivate: true } })
+    );
+    const sec = section(container);
+    const mark = screen.getByText('나만 보기');
+    expect(sec.contains(mark)).toBe(true);
+    // 날짜와 같은 줄, 같은 글자 크기
+    const time = sec.querySelector('time') as HTMLElement;
+    expect(mark.parentElement).toBe(time.parentElement);
+    expect(mark.className).toContain('text-[13px]');
+  });
+
+  it('공개 글이거나 isPrivate가 없으면 나만 보기가 없다', () => {
+    render(h(ExcerptReader, { ...base, closing: { ...closing, isPrivate: false } }));
+    expect(screen.queryByText('나만 보기')).toBeNull();
+    cleanup();
+    render(h(ExcerptReader, { ...base, closing }));
+    expect(screen.queryByText('나만 보기')).toBeNull();
+  });
+
   it('내보내기 버튼에는 closing을 넘기지 않는다', () => {
     render(h(ExcerptReader, { ...base, closing }));
     expect(exportProps.last).toBeTruthy();
