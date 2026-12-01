@@ -11,6 +11,8 @@ import { TopBarActions, useTopBar } from '@/components/shell/TopBarContext';
 import { formatReadingPeriod, todayKST } from '@/lib/dates';
 import { monthDay, spanSentence } from '@/components/entry/dates';
 import { quoteTier } from '@/components/entry/quoteTier';
+import { closingDate } from '@/lib/book-closing/model';
+import type { BookClosingText } from '@/lib/book-closing/types';
 import type { QuoteTier } from '@/components/entry/quoteTier';
 import ExportExcerptsButton from './ExportExcerptsButton';
 
@@ -26,6 +28,8 @@ interface ExcerptReaderProps {
   bookId?: string;
   /** 이 책의 문장 — 표제지에 놓는다. 없으면 표제지는 그대로 */
   coverQuote?: string | null;
+  /** 덮으며 — 문장 묶음 뒤, 판권 앞에 한 장으로 놓는다. 없으면 지금 모양 그대로 */
+  closing?: BookClosingText | null;
   /** 견본에서 날짜를 고정할 때 */
   today?: string;
 }
@@ -43,6 +47,7 @@ export default function ExcerptReader({
   entryDates,
   bookId,
   coverQuote,
+  closing,
   today: todayProp,
 }: ExcerptReaderProps) {
   useTopBar({ title: '발췌집', back: { href: '/books', label: '책장' } });
@@ -127,6 +132,21 @@ export default function ExcerptReader({
             <p className="mt-8 font-serif text-note text-ink-sub">
               옮겨 적은 문장이 없어요. 남긴 생각은 책 한 권에서 다시 볼 수 있어요.
             </p>
+          )}
+          {closing && (
+            <section aria-label="덮으며" className="vellum-slip mt-[30px] lg:max-w-[500px]">
+              <div className="font-sans text-[13px] font-semibold tracking-[0.16em] text-ink-sub">
+                덮으며
+              </div>
+              <p className="mt-3 whitespace-pre-wrap break-words font-serif text-[17px] leading-[1.7] text-ink">
+                {closing.body}
+              </p>
+              <div className="flex justify-end pt-3.5 font-mono text-[13px] font-medium text-ink-faint">
+                <time dateTime={closingDate(closing.createdAt)}>
+                  {monthDay(closingDate(closing.createdAt), today)}
+                </time>
+              </div>
+            </section>
           )}
           {/* 판권 */}
           <div className="mt-[30px] border-t border-ink pt-5 font-sans text-[14px] font-medium leading-[1.9] text-ink-sub">
