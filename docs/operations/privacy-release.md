@@ -196,6 +196,31 @@ delete from public.notifications where type in ('excerpt_like','excerpt_comment'
 - iOS 설치형 PWA 실기기 확인.
 - 기록을 나만 보기로 바꾼 직후 친구 화면의 브라우저·PWA 캐시 동작.
 
+## 덮으며 (2026-12-01, 코드 머지 전)
+
+설계는 [책의 문장·덮으며·해마다 일기장 설계](../superpowers/specs/2026-11-29-book-sentence-closing-yearly-design.md)의 덮으며 부분이다. 완독한 책 한 권마다 글 한 편(1~10,000자)을 남긴다. 책 상세 원고 흐름의 끝과 책별 발췌집의 판권장 앞에 놓인다. 기본은 친구에게 보이고, 글마다 나만 보기로 바꿀 수 있다.
+
+**친구에게 새로 보이는 것.** 글이 공개이고, 책이 완독이고, 둘이 수락된 친구일 때 그 글의 본문과 쓴 날(`body`, `createdAt`). 이 셋이 하나라도 맞지 않으면 친구 응답은 글 없는 책과 같다.
+
+**친구에게 보이지 않는 것.** 나만 보기 글의 본문, 나만 보기 글이 있다는 사실, 공개 범위(`isPrivate`)와 고친 날(`updatedAt`). 나만 보기 글이 있는 책과 글이 없는 책, 완독을 취소한 책의 친구 응답은 글자 하나까지 같다(`mode: "friend"`, `closing: null`). 친구가 아닌 사람이나 없는 책에는 `mode: "none"`만 돌려준다.
+
+**응답이 저장되지 않는 것.** 덮으며 API(`app/api/book-closings/`)의 응답은 `Cache-Control: private, no-store, max-age=0`(`sentenceHeaders`)으로 내려가, 브라우저와 공유 캐시에 남지 않는다.
+
+**접근 경로.** `book_closings`는 본인 `select`만 열려 있고 쓰기 권한이 없다. 읽기·쓰기·지우기는 `get_book_closing`·`save_book_closing`·`delete_book_closing` RPC로만 하며 안에서 `auth.uid()`, 친구 관계, 완독 여부, 공개 범위를 확인한다. 쓰기와 지우기는 계정 상태 확인으로 시작한다. 본인은 완독을 취소한 뒤에도 글을 읽지만 쓰고 고치고 지우지는 못한다.
+
+**적용 순서.** 마이그레이션 `20261201090000_book_closings.sql`을 코드보다 먼저 적용한다. 새 테이블과 함수뿐이라 옛 코드가 돌아가는 동안 적용해도 안전하다.
+
+**코드를 되돌릴 때.** 테이블과 함수는 남겨도 된다. 옛 코드는 읽지 않으므로 글은 어디에도 보이지 않는다.
+
+**확인한 것(코드).** `supabase/tests/book_closings_contract.sql`을 `supabase/tests/run-book-closings-contract.mjs`로 돌리도록 만들었다. 이 문서를 쓰는 작업에서는 실행하지 않았다.
+
+### 미검증
+
+- 프로덕션 마이그레이션 `20261201090000_book_closings.sql`은 아직 적용하지 않았다.
+- 두 계정(쓰는 사람, 수락된 친구)으로 실제 화면에서 본 확인.
+- 글을 나만 보기로 바꾼 직후 친구 쪽 브라우저·PWA 캐시 동작.
+- iOS 설치형 PWA 실기기에서 덮으며 입력 시트의 키보드 동작.
+
 ## 문장 토론 알림 (2026-11-20, DB 적용 완료 · 코드 머지 전)
 
 알림은 수신자만 읽는다는 기존 규칙에 조건을 하나 더했다. 문장 토론 알림(`debate_answer`·`debate_reply`·`debate_move`·`debate_summary`)은 **받은 사람이 지금 그 토론과 답을 볼 수 있을 때만** 보인다(`20261120100000_debate_notifications.sql`의 restrictive 정책 `notifications_hide_unviewable_debate`). 판단은 토론 화면과 같은 `can_view_debate`·`debate_can_see_answer`가 한다.
