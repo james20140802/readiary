@@ -208,6 +208,8 @@ delete from public.notifications where type in ('excerpt_like','excerpt_comment'
 
 **접근 경로.** `book_closings`는 본인 `select`만 열려 있고 쓰기 권한이 없다. 읽기·쓰기·지우기는 `get_book_closing`·`save_book_closing`·`delete_book_closing` RPC로만 하며 안에서 `auth.uid()`, 친구 관계, 완독 여부, 공개 범위를 확인한다. 쓰기와 지우기는 계정 상태 확인으로 시작한다. 본인은 완독을 취소한 뒤에도 글을 읽지만 쓰고 고치고 지우지는 못한다.
 
+**다른 화면이 바꾼 글.** 쓰기와 지우기는 화면이 글을 열 때 본 고친 시각(`updatedAt`, 글이 없었으면 null)을 함께 보낸다. 그사이 다른 탭이나 기기가 글을 쓰거나 고쳤으면 RPC가 `stale_closing`으로 거절하고 아무것도 바꾸지 않는다. 독자에게는 다시 열어 달라는 문구가 보이고, 쓰던 글은 시트에 남는다.
+
 **적용 순서.** 마이그레이션 `20261201090000_book_closings.sql`을 코드보다 먼저 적용한다. 새 테이블과 함수뿐이라 옛 코드가 돌아가는 동안 적용해도 안전하다.
 
 **코드를 되돌릴 때.** 테이블과 함수는 남겨도 된다. 옛 코드는 읽지 않으므로 글은 어디에도 보이지 않는다.

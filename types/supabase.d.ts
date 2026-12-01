@@ -850,10 +850,18 @@ export type Database = {
       };
       get_book_closing: { Args: { p_user_book_id: string }; Returns: Json };
       save_book_closing: {
-        Args: { p_user_book_id: string; p_body: string; p_is_private: boolean };
+        Args: {
+          p_user_book_id: string;
+          p_body: string;
+          p_is_private: boolean;
+          p_known_updated_at: string | null;
+        };
         Returns: Json;
       };
-      delete_book_closing: { Args: { p_user_book_id: string }; Returns: Json };
+      delete_book_closing: {
+        Args: { p_user_book_id: string; p_known_updated_at: string | null };
+        Returns: Json;
+      };
       begin_photo_text_read: { Args: { p_version: number }; Returns: string };
       photo_text_consented: { Args: { p_version: number }; Returns: boolean };
       set_photo_text_consent: { Args: { p_version: number }; Returns: undefined };

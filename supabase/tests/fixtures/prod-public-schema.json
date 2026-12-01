@@ -374,7 +374,7 @@
       [
         "book_closings_body_check",
         "c",
-        "CHECK (((char_length(btrim(body)) >= 1) AND (char_length(btrim(body)) <= 10000)))"
+        "CHECK ((((char_length(btrim(body)) >= 1) AND (char_length(btrim(body)) <= 10000)) AND (body !~ '^[[:space:]]*$'::text)))"
       ]
     ],
     "book_sentence_picks": [
@@ -1531,8 +1531,11 @@
     ["get_book_sentence", "p_user_book_id uuid"],
     ["set_book_sentence", "p_user_book_id uuid, p_entry_id uuid"],
     ["get_book_closing", "p_user_book_id uuid"],
-    ["save_book_closing", "p_user_book_id uuid, p_body text, p_is_private boolean"],
-    ["delete_book_closing", "p_user_book_id uuid"]
+    [
+      "save_book_closing",
+      "p_user_book_id uuid, p_body text, p_is_private boolean, p_known_updated_at timestamp with time zone"
+    ],
+    ["delete_book_closing", "p_user_book_id uuid, p_known_updated_at timestamp with time zone"]
   ],
   "excludedFunctions": {
     "rls_auto_enable": "Supabase 플랫폼이 붙이는 이벤트 트리거 함수(새 테이블에 RLS를 자동으로 켠다). 앱 마이그레이션이 만들지 않고, PGlite는 이벤트 트리거를 지원하지 않아 체인 테스트에서 제외한다."

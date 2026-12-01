@@ -259,6 +259,7 @@
 
 - 새 테이블(예: `book_closings`): `user_book_id`(PK, cascade), `user_id`, `body`(`char_length(btrim(body)) between 1 and 10000`, `entry_reflections`와 같은 식), `is_private`(기본 false), `created_at`, `updated_at`.
 - 쓰기·고치기·지우기 RPC는 본인의 완독한 책에만 허용한다.
+- 쓰기·지우기는 화면이 열 때 본 글의 `updated_at`(없으면 null)을 함께 받아, 지금 글과 다르면 `stale_closing`으로 거절한다. 오래된 탭이나 다른 기기가 있는 글을 모르고 덮어쓰지 않게 한다 *(계획자 판단)*.
 - 읽기 RPC는 본인이면 그대로, 친구면 `is_private = false`이고 그 책이 완독 상태이며 기록 열람과 같은 친구 조건을 만족할 때만 돌려준다. 아니면 빈 결과다(존재 여부를 구분할 수 없게).
 - 계정 탈퇴: 유예 중 가시성(`account_deletion_visibility`)과 쓰기 차단(`account_deletion_writes`)의 기존 패턴에 새 테이블을 넣는다. 삭제는 cascade로 따라간다.
 

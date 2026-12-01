@@ -9,7 +9,8 @@ begin;
 create table public.book_closings (
   user_book_id uuid primary key references public.user_books (id) on delete cascade,
   user_id uuid not null references public.profiles (id) on delete cascade,
-  body text not null check (char_length(btrim(body)) between 1 and 10000),
+  -- btrim은 공백만 깎으므로 줄바꿈·탭뿐인 글은 [:space:] 검사로 따로 거른다(entry_reflections와 같은 식).
+  body text not null check (char_length(btrim(body)) between 1 and 10000 and body !~ '^[[:space:]]*$'),
   is_private boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -74,7 +75,14 @@ revoke all on function public.get_book_closing(uuid) from public, anon;
 grant execute on function public.get_book_closing(uuid) to authenticated;
 
 -- 덮으며를 쓰거나 고친다. 고칠 때는 created_at을 두고 updated_at만 바꾼다. 바뀐 뒤의 내 화면 모양을 돌려준다.
-create function public.save_book_closing(p_user_book_id uuid, p_body text, p_is_private boolean)
+-- p_known_updated_at은 화면이 열 때 본 글의 updated_at이다(글이 없다고 봤으면 null).
+-- 지금 글과 다르면 다른 화면이 그새 쓰거나 고친 것이라 덮어쓰지 않고 stale_closing을 던진다.
+create function public.save_book_closing(
+  p_user_book_id uuid,
+  p_body text,
+  p_is_private boolean,
+  p_known_updated_at timestamptz
+)
 returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -95,6 +103,12 @@ begin
     raise exception 'invalid_body';
   end if;
 
+  -- 행을 잠그고 본다. 글이 없으면 null과 비교한다.
+  if (select c.updated_at from public.book_closings c where c.user_book_id = p_user_book_id for update)
+     is distinct from p_known_updated_at then
+    raise exception 'stale_closing';
+  end if;
+
   insert into public.book_closings as c (user_book_id, user_id, body, is_private)
   values (p_user_book_id, v_user, p_body, coalesce(p_is_private, false))
   on conflict (user_book_id) do update
@@ -103,11 +117,12 @@ begin
   return public.get_book_closing(p_user_book_id);
 end;
 $$;
-revoke all on function public.save_book_closing(uuid, text, boolean) from public, anon;
-grant execute on function public.save_book_closing(uuid, text, boolean) to authenticated;
+revoke all on function public.save_book_closing(uuid, text, boolean, timestamptz) from public, anon;
+grant execute on function public.save_book_closing(uuid, text, boolean, timestamptz) to authenticated;
 
--- 덮으며를 지운다. 글이 없어도 오류가 아니다.
-create function public.delete_book_closing(p_user_book_id uuid)
+-- 덮으며를 지운다. 글이 없어도 오류가 아니다(이때 p_known_updated_at은 null이어야 한다).
+-- 저장과 같이, 화면이 본 updated_at이 지금 글과 다르면 지우지 않고 stale_closing을 던진다.
+create function public.delete_book_closing(p_user_book_id uuid, p_known_updated_at timestamptz)
 returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -122,12 +137,17 @@ begin
   if not found then raise exception 'invalid_book'; end if;
   if not v_finished then raise exception 'not_finished'; end if;
 
+  if (select c.updated_at from public.book_closings c where c.user_book_id = p_user_book_id for update)
+     is distinct from p_known_updated_at then
+    raise exception 'stale_closing';
+  end if;
+
   delete from public.book_closings c where c.user_book_id = p_user_book_id;
 
   return public.get_book_closing(p_user_book_id);
 end;
 $$;
-revoke all on function public.delete_book_closing(uuid) from public, anon;
-grant execute on function public.delete_book_closing(uuid) to authenticated;
+revoke all on function public.delete_book_closing(uuid, timestamptz) from public, anon;
+grant execute on function public.delete_book_closing(uuid, timestamptz) to authenticated;
 
 commit;

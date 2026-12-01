@@ -55,7 +55,7 @@
 create table public.book_closings (
   user_book_id uuid primary key references public.user_books (id) on delete cascade,
   user_id uuid not null references public.profiles (id) on delete cascade,
-  body text not null check (char_length(btrim(body)) between 1 and 10000),
+  body text not null check (char_length(btrim(body)) between 1 and 10000 and body !~ '^[[:space:]]*$'),
   is_private boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -64,8 +64,8 @@ create table public.book_closings (
 -- RLS 켬. authenticated는 select만, 정책 book_closings_select_own: user_id = (select auth.uid())
 
 get_book_closing(p_user_book_id uuid) returns jsonb     -- stable, security definer
-save_book_closing(p_user_book_id uuid, p_body text, p_is_private boolean) returns jsonb
-delete_book_closing(p_user_book_id uuid) returns jsonb
+save_book_closing(p_user_book_id uuid, p_body text, p_is_private boolean, p_known_updated_at timestamptz) returns jsonb
+delete_book_closing(p_user_book_id uuid, p_known_updated_at timestamptz) returns jsonb
 ```
 
 `get_book_closing`의 응답:
@@ -78,8 +78,9 @@ delete_book_closing(p_user_book_id uuid) returns jsonb
 | 남, 없는 책 | `{"mode":"none"}` |
 | 로그인 안 함 | `raise exception 'Authentication required'` |
 
-`save_book_closing`: 본인 책이 아니면 `invalid_book`, 완독이 아니면 `not_finished`, `p_body`가 null이거나 `char_length(btrim(p_body))`가 1~10000 밖이면 `invalid_body`. `p_is_private`가 null이면 false. upsert하며 고칠 때는 `created_at`을 두고 `updated_at = now()`만 바꾼다. 끝에 `get_book_closing` 값을 돌려준다.
-`delete_book_closing`: `invalid_book`, `not_finished` 같은 순서로 확인하고 행을 지운 뒤(없어도 오류 아님) `get_book_closing` 값을 돌려준다.
+`save_book_closing`: 본인 책이 아니면 `invalid_book`, 완독이 아니면 `not_finished`, `p_body`가 null이거나 `char_length(btrim(p_body))`가 1~10000 밖이면 `invalid_body`. `p_is_private`가 null이면 false. 그다음 지금 글의 `updated_at`이 `p_known_updated_at`과 다르면(`is distinct from`, 글이 없으면 null과 비교) `stale_closing`을 던지고 아무것도 바꾸지 않는다. upsert하며 고칠 때는 `created_at`을 두고 `updated_at = now()`만 바꾼다. 끝에 `get_book_closing` 값을 돌려준다.
+`delete_book_closing`: `invalid_book`, `not_finished`, `stale_closing` 같은 순서로 확인하고 행을 지운 뒤(없어도 오류 아님) `get_book_closing` 값을 돌려준다.
+`p_known_updated_at`은 화면이 시트를 열 때 본 글의 `updatedAt`(글이 없다고 봤으면 null)이다. 오래된 탭이나 다른 기기가 있는 글을 모르고 덮어쓰거나 지우지 않게 한다.
 실행 권한은 셋 다 `authenticated`만.
 
 - [ ] **Step 1: 계약 테스트를 먼저 쓴다.** `book_sentences_contract.sql`의 도구(`t.as_user`, `t.eq`, `t.id`, `t.fails`)와 자료 넣는 방식을 그대로 따른다. 역할: A 주인, C 수락된 친구, D 남, G 탈퇴 유예 중인 계정. 책: B1 완독, B2 읽는 중, B3 완독(글 없음). 새 도구 `t.same(label, a jsonb, b jsonb)`는 두 값이 다르면 실패한다. 확인할 것:
@@ -132,15 +133,16 @@ export function closingDate(createdAt: string): string;
 export async function fetchBookClosing(userBookId: string): Promise<BookClosing | null>;
 
 // lib/book-closing/client.ts — 실패하면 BookClosingSaveError, SessionExpiredError는 그대로
-export class BookClosingSaveError extends Error { constructor(readonly userMessage: string | null) }
-export async function saveBookClosing(userBookId: string, body: string, isPrivate: boolean): Promise<OwnBookClosing>;
-export async function deleteBookClosing(userBookId: string): Promise<OwnBookClosing>;
+// stale: 다른 화면이 그새 글을 바꿔 거절됐다(응답 code가 'stale_closing')
+export class BookClosingSaveError extends Error { constructor(readonly userMessage: string | null, readonly stale = false) }
+export async function saveBookClosing(userBookId: string, body: string, isPrivate: boolean, knownUpdatedAt: string | null): Promise<OwnBookClosing>;
+export async function deleteBookClosing(userBookId: string, knownUpdatedAt: string | null): Promise<OwnBookClosing>;
 ```
 
-API: `PUT /api/book-closings` 본문 `{userBookId, body, isPrivate}` → `{closing: OwnBookClosing}`. `DELETE /api/book-closings` 본문 `{userBookId}` → `{closing: OwnBookClosing}`. 응답 헤더는 `sentenceHeaders`(저장 금지). 로그인 안 했으면 `unauthorized(sentenceHeaders)`.
+API: `PUT /api/book-closings` 본문 `{userBookId, body, isPrivate, knownUpdatedAt}` → `{closing: OwnBookClosing}`. `DELETE /api/book-closings` 본문 `{userBookId, knownUpdatedAt}` → `{closing: OwnBookClosing}`. RPC에는 `body.trim()`과 `knownUpdatedAt` 글자를 그대로 넘긴다. 응답 헤더는 `sentenceHeaders`(저장 금지). 로그인 안 했으면 `unauthorized(sentenceHeaders)`.
 
-- 입력 검사(400): `userBookId`가 uuid가 아니면 `책을 확인해 주세요.`, `body`가 문자열이 아니거나 `body.trim()`의 길이가 1~`CLOSING_MAX` 밖이면 `글을 확인해 주세요. 10,000자까지 남길 수 있어요.`, `isPrivate`가 boolean이 아니면 `공개 범위를 확인해 주세요.`
-- `MESSAGES`에 더할 것: `not_finished: '다 읽은 책에만 남길 수 있어요.'`, `invalid_body: '글을 확인해 주세요. 10,000자까지 남길 수 있어요.'`
+- 입력 검사(400): `userBookId`가 uuid가 아니면 `책을 확인해 주세요.`, `body`가 문자열이 아니거나 `body.trim()`의 길이가 1~`CLOSING_MAX` 밖이면 `글을 확인해 주세요. 10,000자까지 남길 수 있어요.`, `isPrivate`가 boolean이 아니면 `공개 범위를 확인해 주세요.`, `knownUpdatedAt`이 null도 날짜로 읽히는 문자열도 아니면 `다시 열어서 시도해 주세요.`
+- `MESSAGES`에 더할 것: `not_finished: '다 읽은 책에만 남길 수 있어요.'`, `invalid_body: '글을 확인해 주세요. 10,000자까지 남길 수 있어요.'`, `stale_closing: '다른 곳에서 이 책의 덮으며가 바뀌었어요. 쓰던 글을 따로 옮겨 두고, 닫았다 다시 열어 주세요.'`. 알려진 예외의 400 응답에는 예외 이름을 `code`로 함께 담는다.
 - `rpcFailure` fallback: PUT `덮으며를 남기지 못했어요. 잠시 뒤 다시 해 주세요.`, DELETE `덮으며를 지우지 못했어요. 잠시 뒤 다시 해 주세요.`, 라벨 `'Book closing API failed:'`
 
 - [ ] **Step 1: 실패하는 테스트.** `app/api/book-sentences/__tests__`와 `lib/book-sentence/__tests__`의 mock 방식을 따른다.

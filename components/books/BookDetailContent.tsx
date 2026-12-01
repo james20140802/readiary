@@ -491,6 +491,8 @@ export default function BookDetailContent({
             invite={closingMode === 'invite'}
             onSaved={handleClosingSaved}
             onDeleted={handleClosingDeleted}
+            // 다른 화면이 바꾼 글 — 뒤의 원고가 그 글을 보이게 새로 읽는다. 시트는 열 때 본 글을 그대로 쥔다
+            onStale={() => router.refresh()}
           />
           <EntryEditSheet
             entry={editingEntry}

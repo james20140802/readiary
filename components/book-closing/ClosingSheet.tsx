@@ -29,6 +29,8 @@ interface ClosingSheetProps {
   /** 남기거나 고친 뒤 — 시트는 부르는 쪽이 닫는다 */
   onSaved: (next: OwnBookClosing) => void;
   onDeleted: (next: OwnBookClosing) => void;
+  /** 다른 화면이 그새 글을 바꿔 저장·삭제가 거절됐을 때 — 뒤의 화면을 새로 읽게 한다. 시트와 쓰던 글은 그대로다 */
+  onStale?: () => void;
 }
 
 type View = 'write' | 'discard' | 'delete';
@@ -42,6 +44,7 @@ export default function ClosingSheet({
   invite = false,
   onSaved,
   onDeleted,
+  onStale,
 }: ClosingSheetProps) {
   const action = useActionLock();
   const privateId = useId();
@@ -88,10 +91,20 @@ export default function ClosingSheet({
   const label =
     invite && !editing ? '이 책을 덮으며 남길 말이 있나요?' : '이 책을 덮으며 남기는 글';
 
-  // 닫으려 할 때 — 저장 중이면 무시, 바뀐 것이 있으면 확인, 없으면 바로 닫는다
+  const backToWrite = () => {
+    setError(null);
+    setView('write');
+  };
+
+  // 닫으려 할 때 — 저장 중이면 무시, 확인 화면이면 쓰던 글로 돌아가고, 바뀐 것이 있으면 확인, 없으면 바로 닫는다.
+  // 확인 화면에서 Esc·바깥 누르기·닫기가 버리기나 지우기 쪽으로 가면 쓴 글을 잃는다
   const requestClose = () => {
     if (action.isLocked()) return;
-    if (view === 'write' && dirty) {
+    if (view !== 'write') {
+      backToWrite();
+      return;
+    }
+    if (dirty) {
       setView('discard');
       return;
     }
@@ -111,25 +124,31 @@ export default function ClosingSheet({
     } catch (e) {
       // 세션이 끊겨 로그인 화면으로 가는 중이다 — 문구를 더하지 않는다
       if (!(e instanceof SessionExpiredError)) {
+        // 다른 화면이 바꾼 글이면 지우기에서도 서버 문구로 알린다 — 다시 열어야 그 글이 보인다
+        const stale = e instanceof BookClosingSaveError && e.stale;
         setError(
-          useServerMessage && e instanceof BookClosingSaveError && e.userMessage
+          (useServerMessage || stale) && e instanceof BookClosingSaveError && e.userMessage
             ? e.userMessage
             : failed
         );
+        if (stale) onStale?.();
       }
     } finally {
       action.release();
     }
   };
 
+  // 열 때 본 글의 시각 — 거절된 뒤 다시 눌러도 바꾸지 않는다. 다시 열어 다른 글을 보기 전까지 덮어쓰지 않게 한다
+  const knownUpdatedAt = initial?.updatedAt ?? null;
   const save = () =>
-    run(() => saveBookClosing(userBookId, body, isPrivate), onSaved, SAVE_FAILED, true);
-  const remove = () => run(() => deleteBookClosing(userBookId), onDeleted, DELETE_FAILED, false);
-
-  const backToWrite = () => {
-    setError(null);
-    setView('write');
-  };
+    run(
+      () => saveBookClosing(userBookId, body, isPrivate, knownUpdatedAt),
+      onSaved,
+      SAVE_FAILED,
+      true
+    );
+  const remove = () =>
+    run(() => deleteBookClosing(userBookId, knownUpdatedAt), onDeleted, DELETE_FAILED, false);
 
   return (
     <Sheet open={open} onClose={requestClose} title={title}>
@@ -153,7 +172,8 @@ export default function ClosingSheet({
             value={body}
             disabled={busy}
             onChange={(e) => setBody(e.target.value)}
-            className="font-serif"
+            // 긴 글은 칸 안에서 넘겨 읽는다 — 시트가 넘치면 자동 높이 맞춤이 시트 스크롤을 맨 위로 튕긴다
+            className="max-h-[45dvh] overflow-y-auto font-serif"
           />
           <div className="mt-4 flex min-h-[54px] items-center gap-3 border-y border-hairline font-sans text-[17px] font-medium text-ink">
             <span id={privateId}>나만 보기</span>

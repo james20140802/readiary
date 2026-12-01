@@ -11,6 +11,12 @@ import { isUuid } from '@/lib/share/validation';
 import { getServerUser } from '@/lib/supabase/getServerUser';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
+/** 화면이 열 때 본 글의 updated_at. 글이 없다고 봤으면 null이다. 글자를 그대로 RPC에 넘긴다(마이크로초를 잃지 않게). */
+function isKnownUpdatedAt(value: unknown): value is string | null {
+  return value === null || (typeof value === 'string' && !Number.isNaN(Date.parse(value)));
+}
+const KNOWN_MESSAGE = '다시 열어서 시도해 주세요.';
+
 /** 덮으며를 남기거나 고친다. 바뀐 상태를 돌려준다. */
 export async function PUT(request: Request) {
   const {
@@ -23,6 +29,7 @@ export async function PUT(request: Request) {
   const userBookId = json?.userBookId;
   const body = json?.body;
   const isPrivate = json?.isPrivate;
+  const knownUpdatedAt = json?.knownUpdatedAt;
   if (typeof userBookId !== 'string' || !isUuid(userBookId)) {
     return badRequest('책을 확인해 주세요.');
   }
@@ -32,12 +39,15 @@ export async function PUT(request: Request) {
   if (typeof isPrivate !== 'boolean') {
     return badRequest('공개 범위를 확인해 주세요.');
   }
+  if (!isKnownUpdatedAt(knownUpdatedAt)) return badRequest(KNOWN_MESSAGE);
 
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.rpc('save_book_closing', {
     p_user_book_id: userBookId,
-    p_body: body,
+    // 앞뒤 빈 줄까지 깎아 저장한다 — 길이 검사도 깎은 글로 했다
+    p_body: body.trim(),
     p_is_private: isPrivate,
+    p_known_updated_at: knownUpdatedAt,
   });
   if (error)
     return rpcFailure(
@@ -58,13 +68,16 @@ export async function DELETE(request: Request) {
 
   const json = await readJsonObject(request);
   const userBookId = json?.userBookId;
+  const knownUpdatedAt = json?.knownUpdatedAt;
   if (typeof userBookId !== 'string' || !isUuid(userBookId)) {
     return badRequest('책을 확인해 주세요.');
   }
+  if (!isKnownUpdatedAt(knownUpdatedAt)) return badRequest(KNOWN_MESSAGE);
 
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.rpc('delete_book_closing', {
     p_user_book_id: userBookId,
+    p_known_updated_at: knownUpdatedAt,
   });
   if (error)
     return rpcFailure(

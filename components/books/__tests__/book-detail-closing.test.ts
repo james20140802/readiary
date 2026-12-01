@@ -6,7 +6,8 @@ import type { BookClosing } from '@/lib/book-closing/types';
 import type { MyBook } from '@/types/book';
 import type { EntryDetailData } from '@/types/entry';
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@/components/shell/TopBarContext', () => ({
   useTopBar: () => undefined,
@@ -48,6 +49,7 @@ vi.mock('@/components/book-closing/ClosingSheet', () => ({
     initial: unknown;
     onSaved: (next: unknown) => void;
     onDeleted: (next: unknown) => void;
+    onStale?: () => void;
   }) =>
     h(
       'div',
@@ -59,7 +61,8 @@ vi.mock('@/components/book-closing/ClosingSheet', () => ({
       },
       h('button', { onClick: () => props.onSaved(saved(false)) }, '저장 흉내'),
       h('button', { onClick: () => props.onSaved(saved(true)) }, '나만 저장 흉내'),
-      h('button', { onClick: () => props.onDeleted({ mode: 'own', closing: null }) }, '삭제 흉내')
+      h('button', { onClick: () => props.onDeleted({ mode: 'own', closing: null }) }, '삭제 흉내'),
+      h('button', { onClick: () => props.onStale?.() }, '낡음 흉내')
     ),
 }));
 
@@ -125,19 +128,23 @@ const friendClosing: BookClosing = {
   closing: { body: '친구의 덮으며', createdAt: '2026-11-25T09:00:00Z' },
 };
 
+function detail(
+  closing: BookClosing | null | undefined,
+  over: { finished?: boolean; entries?: EntryDetailData[]; isFriend?: boolean } = {}
+) {
+  return h(BookDetailContent, {
+    userBook: mine(over.finished ?? true),
+    entries: over.entries ?? two,
+    userId: 'u',
+    isFriend: over.isFriend,
+    closing,
+  });
+}
 function show(
   closing: BookClosing | null | undefined,
   over: { finished?: boolean; entries?: EntryDetailData[]; isFriend?: boolean } = {}
 ) {
-  return render(
-    h(BookDetailContent, {
-      userBook: mine(over.finished ?? true),
-      entries: over.entries ?? two,
-      userId: 'u',
-      isFriend: over.isFriend,
-      closing,
-    })
-  );
+  return render(detail(closing, over));
 }
 
 /** 원고는 모바일 장과 데스크톱 칸에 두 번 그려진다 — 첫 구역 */
@@ -292,5 +299,35 @@ describe('덮으며 쓰는 길', () => {
     expect(sheet().dataset.open).toBe('false');
     expect(sheet().dataset.invite).toBe('true');
     expect(sheet().dataset.hasInitial).toBe('false');
+  });
+});
+
+describe('덮으며 prop과 화면의 맞춤', () => {
+  it('서버가 새 closing을 내려주면(새로 읽기 뒤) 원고 끝의 글이 바뀐다', () => {
+    const view = show(ownClosing());
+    expect(screen.getAllByText('덮으며 본문이에요').length).toBe(2);
+    view.rerender(detail(saved(false)));
+    expect(screen.queryByText('덮으며 본문이에요')).toBeNull();
+    expect(screen.getAllByText('방금 남긴 글').length).toBe(2);
+  });
+
+  it('저장한 값은 같은 옛 prop으로 다시 그려도 되돌아가지 않는다', () => {
+    const old = ownClosing();
+    const view = show(old);
+    fireEvent.click(screen.getAllByTestId('menu-closing')[0]);
+    fireEvent.click(screen.getByText('저장 흉내'));
+    expect(screen.getAllByText('방금 남긴 글').length).toBe(2);
+    view.rerender(detail(old));
+    expect(screen.getAllByText('방금 남긴 글').length).toBe(2);
+    expect(screen.queryByText('덮으며 본문이에요')).toBeNull();
+  });
+
+  it('다른 화면이 바꾼 글이라 거절되면 뒤의 화면을 새로 읽고 시트는 열어 둔다', () => {
+    show(ownClosing());
+    fireEvent.click(screen.getAllByTestId('menu-closing')[0]);
+    refresh.mockClear();
+    fireEvent.click(screen.getByText('낡음 흉내'));
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(sheet().dataset.open).toBe('true');
   });
 });

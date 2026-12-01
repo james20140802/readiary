@@ -35,7 +35,10 @@ vi.mock('@/lib/api/fetch', () => ({
 const { SessionExpiredError } = await import('@/lib/api/fetch');
 vi.mock('@/lib/book-closing/client', () => {
   class BookClosingSaveError extends Error {
-    constructor(readonly userMessage: string | null) {
+    constructor(
+      readonly userMessage: string | null,
+      readonly stale = false
+    ) {
       super('book closing save failed');
     }
   }
@@ -54,12 +57,15 @@ const initial: OwnBookClosingText = {
   body: '예전 글',
   isPrivate: false,
   createdAt: 't',
-  updatedAt: 't',
+  updatedAt: '2026-11-25T09:00:00.123456+00:00',
 };
+const STALE =
+  '다른 곳에서 이 책의 덮으며가 바뀌었어요. 쓰던 글을 따로 옮겨 두고, 닫았다 다시 열어 주세요.';
 
 let onClose: Mock<() => void>;
 let onSaved: Mock<(next: OwnBookClosing) => void>;
 let onDeleted: Mock<(next: OwnBookClosing) => void>;
+let onStale: Mock<() => void>;
 
 const mount = (props: Record<string, unknown> = {}) => {
   render(
@@ -70,6 +76,7 @@ const mount = (props: Record<string, unknown> = {}) => {
       initial: null,
       onSaved,
       onDeleted,
+      onStale,
       ...props,
     })
   );
@@ -82,6 +89,7 @@ beforeEach(() => {
   onClose = vi.fn<() => void>();
   onSaved = vi.fn<(next: OwnBookClosing) => void>();
   onDeleted = vi.fn<(next: OwnBookClosing) => void>();
+  onStale = vi.fn<() => void>();
   vi.mocked(client.saveBookClosing).mockReset();
   vi.mocked(client.deleteBookClosing).mockReset();
 });
@@ -118,7 +126,7 @@ describe('ClosingSheet', () => {
     expect(screen.getByRole('button', { name: '남기는 중…' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '남기는 중…' }));
     expect(client.saveBookClosing).toHaveBeenCalledTimes(1);
-    expect(client.saveBookClosing).toHaveBeenCalledWith('ub1', '글', false);
+    expect(client.saveBookClosing).toHaveBeenCalledWith('ub1', '글', false, null);
     await act(async () => resolve(saved));
     expect(onSaved).toHaveBeenCalledWith(saved);
   });
@@ -132,7 +140,7 @@ describe('ClosingSheet', () => {
     type('글');
     click('남기기');
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
-    expect(client.saveBookClosing).toHaveBeenCalledWith('ub1', '글', true);
+    expect(client.saveBookClosing).toHaveBeenCalledWith('ub1', '글', true, null);
   });
 
   it('저장 실패하면 문구를 alert로 보이고 입력은 그대로', async () => {
@@ -176,7 +184,7 @@ describe('ClosingSheet', () => {
     expect(screen.getByText('지운 글은 되돌릴 수 없어요.')).toBeTruthy();
     click('지우기');
     await waitFor(() => expect(onDeleted).toHaveBeenCalledWith(empty));
-    expect(client.deleteBookClosing).toHaveBeenCalledWith('ub1');
+    expect(client.deleteBookClosing).toHaveBeenCalledWith('ub1', initial.updatedAt);
   });
 
   it('지우기 실패 문구를 보이고, 그대로 두기는 고치는 화면으로 돌아온다', async () => {
@@ -236,6 +244,76 @@ describe('ClosingSheet', () => {
     await act(async () => {});
     expect(screen.queryByRole('alert')).toBeNull();
     expect(field().value).toBe('글');
+  });
+
+  it('긴 글은 입력 칸 안에서 넘겨 읽는다 — 시트가 아니라 칸에 최대 높이를 둔다', () => {
+    mount();
+    expect(field().className).toContain('font-serif');
+    expect(field().className).toContain('max-h-[45dvh]');
+    expect(field().className).toContain('overflow-y-auto');
+  });
+
+  it('버리기 확인에서 다시 닫으려 하면 닫지 않고 쓰던 글로 돌아온다', () => {
+    mount();
+    type('쓰던 글');
+    click('닫기');
+    expect(screen.getByText('쓰던 글을 버릴까요?')).toBeTruthy();
+    click('닫기');
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.queryByText('쓰던 글을 버릴까요?')).toBeNull();
+    expect(field().value).toBe('쓰던 글');
+    expect(document.activeElement).toBe(field());
+  });
+
+  it('고친 뒤 지우기 확인에서 닫으려 하면 고치던 글로 돌아온다', () => {
+    mount({ initial });
+    type('고치던 글');
+    click('지우기');
+    expect(screen.getByText('덮으며 남긴 글을 지울까요?')).toBeTruthy();
+    click('닫기');
+    expect(onClose).not.toHaveBeenCalled();
+    expect(client.deleteBookClosing).not.toHaveBeenCalled();
+    expect(screen.queryByText('덮으며 남긴 글을 지울까요?')).toBeNull();
+    expect(field().value).toBe('고치던 글');
+    expect(document.activeElement).toBe(field());
+  });
+
+  it('고칠 때는 열 때 본 글의 updatedAt을 보낸다', async () => {
+    vi.mocked(client.saveBookClosing).mockResolvedValue(saved);
+    mount({ initial });
+    type('고친 글');
+    click('고쳐 남기기');
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(client.saveBookClosing).toHaveBeenCalledWith('ub1', '고친 글', false, initial.updatedAt);
+  });
+
+  it('다른 화면이 바꾼 글이면 서버 문구를 보이고 onStale, 쓰던 글과 보낼 시각은 그대로', async () => {
+    vi.mocked(client.saveBookClosing).mockRejectedValue(
+      new client.BookClosingSaveError(STALE, true)
+    );
+    mount();
+    type('새 기기에서 쓴 글');
+    click('남기기');
+    expect((await screen.findByRole('alert')).textContent).toBe(STALE);
+    expect(onStale).toHaveBeenCalledTimes(1);
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(field().value).toBe('새 기기에서 쓴 글');
+    // 다시 눌러도 열 때 본 값(null)을 그대로 보낸다 — 다시 열어 다른 글을 보기 전까지 덮어쓰지 않는다
+    click('남기기');
+    await waitFor(() => expect(client.saveBookClosing).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(client.saveBookClosing).mock.calls[1][3]).toBeNull();
+  });
+
+  it('지우기도 다른 화면이 바꾼 글이면 그 문구를 보이고 onStale', async () => {
+    vi.mocked(client.deleteBookClosing).mockRejectedValue(
+      new client.BookClosingSaveError(STALE, true)
+    );
+    mount({ initial });
+    click('지우기');
+    click('지우기');
+    expect((await screen.findByRole('alert')).textContent).toBe(STALE);
+    expect(onStale).toHaveBeenCalledTimes(1);
+    expect(onDeleted).not.toHaveBeenCalled();
   });
 
   it('저장 중에는 닫기를 무시한다', async () => {
