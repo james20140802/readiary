@@ -28,7 +28,7 @@ interface ExcerptReaderProps {
   bookId?: string;
   /** 이 책의 문장 — 표제지에 놓는다. 없으면 표제지는 그대로 */
   coverQuote?: string | null;
-  /** 책 후기 — 문장 묶음의 마지막 장(메모지)으로 놓는다. 없으면 지금 모양 그대로. isPrivate는 내 글이 나만 보기일 때 */
+  /** 책 후기 — 문장 묶음의 첫 장(메모지)으로 놓는다. 없으면 지금 모양 그대로. isPrivate는 내 글이 나만 보기일 때 */
   closing?: (BookClosingText & { isPrivate?: boolean }) | null;
   /** 견본에서 날짜를 고정할 때 */
   today?: string;
@@ -225,16 +225,14 @@ type Closing = NonNullable<ExcerptReaderProps['closing']>;
 function ClosingSlipBody({ closing, today }: { closing: Closing; today: string }) {
   return (
     <>
-      <div className="font-sans text-[13px] font-semibold tracking-[0.16em] text-ink-sub">
-        책 후기
-      </div>
+      <div className="font-sans text-[13px] font-semibold tracking-[0.16em] text-ink">책 후기</div>
       <LineClamp
         lines={10}
         className="mt-3 shrink-0 whitespace-pre-wrap break-words font-serif text-[17px] leading-[1.7] text-ink"
       >
         {closing.body}
       </LineClamp>
-      <div className="mt-auto flex items-baseline justify-end gap-x-3 pt-3.5 font-mono text-[13px] font-medium text-ink-sub">
+      <div className="mt-auto flex items-baseline justify-end gap-x-3 pt-3.5 font-mono text-[13px] font-medium text-ink">
         {closing.isPrivate && <span className="font-sans text-[13px] font-medium">나만 보기</span>}
         <time dateTime={closingDate(closing.createdAt)}>
           {monthDay(closingDate(closing.createdAt), today)}
@@ -260,8 +258,8 @@ function ExcerptPile({
   today: string;
 }) {
   const items: PileItem[] = [
-    ...quotes.map((quote): PileItem => ({ kind: 'quote', quote })),
     ...(closing ? [{ kind: 'closing', closing } as PileItem] : []),
+    ...quotes.map((quote): PileItem => ({ kind: 'quote', quote })),
   ];
   const [flat, setFlat] = useState(false);
   // 펼치고 묶을 때 버튼이 새로 그려지므로 키보드 초점을 다시 그 버튼에 둔다
@@ -321,7 +319,7 @@ function ExcerptPile({
       getKey={(it) => (it.kind === 'quote' ? it.quote.id : CLOSING_KEY)}
       getMaterial={(it) => (it.kind === 'closing' ? 'memo-slip' : 'vellum-slip')}
       label={`옮겨 적은 문장 묶음. 맨 위 간지를 옆으로 밀면 다음 문장이 나와요${
-        closing ? '. 마지막 장은 책 후기예요' : ''
+        closing ? '. 첫 장은 책 후기예요' : ''
       }`}
       nextLabel="다음 장"
       slipInset={50}

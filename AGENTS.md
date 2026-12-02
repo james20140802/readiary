@@ -31,7 +31,7 @@ Readiary는 마음에 남은 문장과 생각을 가볍게 기록하고, 시간�
 
 ### 색과 서체
 
-- 종이 바탕 `paper`, 본문 `ink`, 보조 `ink-sub`/`ink-faint`, 경계 `hairline`/`hairline-strong`, 일기장 여백선 `margin`, 간지 바탕 `sheet`를 사용한다. 발췌집 묶음 맨 끝의 내 책 후기 한 장만 불투명한 메모지색 `memo`를 쓴다. `card`/`card-raised`는 시안에 대응 값이 없는 옛 토큰이다. 아직 쓰이므로 대체 값을 정하기 전까지 남긴다. 값 표는 ui-guidelines의 색 절을 따른다.
+- 종이 바탕 `paper`, 본문 `ink`, 보조 `ink-sub`/`ink-faint`, 경계 `hairline`/`hairline-strong`, 일기장 여백선 `margin`, 간지 바탕 `sheet`를 사용한다. 발췌집 묶음 맨 앞의 내 책 후기 한 장만 불투명한 메모지색 `memo`를 쓴다. `card`/`card-raised`는 시안에 대응 값이 없는 옛 토큰이다. 아직 쓰이므로 대체 값을 정하기 전까지 남긴다. 값 표는 ui-guidelines의 색 절을 따른다.
 - 강조색은 파란 잉크로 확정됐다. 라이트 `#2D5FB8`, 다크 `#85A9EC`다. 주홍은 현재 대안이 아니다. 다크 `ink-faint` `#8E8476`도 작은 글자 대비를 위해 시안 값 대신 유지한 값이다.
 - 책 플래그 색 `flag-*`는 강조색 규칙과 별개이며 책 플래그에만 쓴다.
 - 값은 토큰 정의에서 관리한다. 일반 UI에 임의의 hex나 `blue-500` 같은 원색 팔레트를 추가하지 않는다.
@@ -157,7 +157,7 @@ DB 집계·Supabase RPC·상한 있는 미리보기로 왕복과 전송량을 �
 - `401` 모두가 세션 만료는 아니다. 현재 API 계약은 `code: "session_expired"`로 구분한다.
 - 기록 공개 범위에서 `is_private=false`는 친구 열람 가능 상태이며, 인터넷 전체에 자동 공개한다는 뜻이 아니다. 외부 링크는 별도의 명시적 공유 상태(`shared_at`)를 확인한다.
 - 책마다 놓이는 한 문장(이 책의 문장)은 `components/book-sentence/`, `lib/book-sentence/`, `app/api/book-sentences/`다. 고른 문장이 없으면 일기장 설정의 자동 기준이 정한다.
-- 덮으며(책을 덮으며 남긴 글)는 `components/book-closing/`, `lib/book-closing/`, `app/api/book-closings/`다. 완독한 책에만 쓰며, 나만 보기 글은 친구에게 글도 자리도 보이지 않는다. 책 상세 원고의 맨 위와 책별 발췌집 묶음의 마지막 장(메모지)에 놓인다.
+- 덮으며(책을 덮으며 남긴 글)는 `components/book-closing/`, `lib/book-closing/`, `app/api/book-closings/`다. 완독한 책에만 쓰며, 나만 보기 글은 친구에게 글도 자리도 보이지 않는다. 책 상세 원고의 맨 위와 책별 발췌집 묶음의 첫 장(메모지)에 놓인다.
 - 사진에서 문장 옮기기는 `components/photo-quote/`(버튼·고르는 화면), `lib/photo-quote/`(계산·Vision), `app/api/photo-text/`다. `NEXT_PUBLIC_PHOTO_QUOTE_ENABLED`와 서버 전용 `GOOGLE_VISION_API_KEY`가 모두 있어야 켜진다. 사진과 읽은 글은 저장하지도 로그에 남기지도 않는다.
 - Next PWA/Workbox, Vercel 배포를 사용한다. 알림 기능 구현과 실제 자동 발송 활성화 상태는 다르므로 현재 운영 문서와 설정을 별도로 확인한다.
 

@@ -198,7 +198,7 @@ delete from public.notifications where type in ('excerpt_like','excerpt_comment'
 
 ## 덮으며 (2026-12-01, 코드 머지 전)
 
-설계는 [책의 문장·덮으며·해마다 일기장 설계](../superpowers/specs/2026-11-29-book-sentence-closing-yearly-design.md)의 덮으며 부분이다. 완독한 책 한 권마다 글 한 편(1~10,000자)을 남긴다. 책 상세 원고 흐름의 맨 위와 책별 발췌집 묶음의 마지막 장에 놓인다. 기본은 친구에게 보이고, 글마다 나만 보기로 바꿀 수 있다.
+설계는 [책의 문장·덮으며·해마다 일기장 설계](../superpowers/specs/2026-11-29-book-sentence-closing-yearly-design.md)의 덮으며 부분이다. 완독한 책 한 권마다 글 한 편(1~10,000자)을 남긴다. 책 상세 원고 흐름의 맨 위와 책별 발췌집 묶음의 첫 장에 놓인다. 기본은 친구에게 보이고, 글마다 나만 보기로 바꿀 수 있다.
 
 **친구에게 새로 보이는 것.** 글이 공개이고, 책이 완독이고, 둘이 수락된 친구이고, 주인이 활성 계정일 때 그 글의 본문과 쓴 날(`body`, `createdAt`). 앞의 둘은 `get_book_closing`이, 뒤의 둘은 친구 판정 `is_friend_with`가 함께 본다. 탈퇴 유예 중인 주인의 글은 친구에게 `mode: "none"`이다. 이 가운데 하나라도 맞지 않으면 친구 응답은 글 없는 책과 같다.
 
