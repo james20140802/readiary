@@ -63,7 +63,8 @@ describe('YearDiary', () => {
     renderDiary();
     const lis = document.querySelectorAll('ol > li');
     expect(lis.length).toBe(2);
-    expect(within(lis[0] as HTMLElement).getByText('4월 2일')).toBeTruthy();
+    expect(within(lis[0] as HTMLElement).getByText('4월')).toBeTruthy();
+    expect(within(lis[0] as HTMLElement).getByText('2일')).toBeTruthy();
     expect(within(lis[1] as HTMLElement).getByText('6월')).toBeTruthy();
     expect(lis[0].querySelector('a')?.getAttribute('href')).toBe('/books/b1');
     expect(lis[1].querySelector('a')?.getAttribute('href')).toBe('/books/b2');
@@ -108,7 +109,9 @@ describe('YearDiary', () => {
   it('읽고 있는 책의 긴 제목은 제 칸에서 줄바꿈하고 문장 수를 밀어내지 않는다', () => {
     renderDiary();
     const row = document.querySelector('ul > li a') as HTMLElement;
-    const [title, count] = Array.from(row.querySelectorAll('span'));
+    const [title, count] = Array.from(row.querySelectorAll('span[data-skeleton]')).filter(
+      (el) => !el.closest('[data-skeleton-surface]')
+    );
     expect(title.className.split(/\s+/)).toContain('min-w-0');
     expect(count.className.split(/\s+/)).toContain('shrink-0');
   });

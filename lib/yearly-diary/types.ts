@@ -4,6 +4,8 @@ export interface DiaryFinishedRow {
   bookId: string;
   title: string;
   author: string | null;
+  /** 책 표지. 없으면 제목으로 그린 표지를 쓴다. */
+  coverUrl?: string | null;
   /** 'YYYY-MM-DD'. finished_at이 빈 옛 완독 책은 null. */
   finishedOn: string | null;
   month: number;
@@ -19,6 +21,7 @@ export interface DiaryReadingRow {
   userBookId: string;
   bookId: string;
   title: string;
+  coverUrl?: string | null;
   sentenceCount: number;
 }
 
@@ -28,4 +31,12 @@ export interface DiaryYear {
   sentenceCount: number;
   finished: DiaryFinishedRow[];
   reading: DiaryReadingRow[];
+}
+
+/** 프로필 일기장 장의 해 한 줄. covers는 그 해에 다 읽은 책의 표지로, 늦게 읽은 책부터 몇 권만 담는다. */
+export interface DiaryShelfYear {
+  year: number;
+  bookCount: number;
+  sentenceCount: number;
+  covers: { title: string; coverUrl: string | null }[];
 }

@@ -3,10 +3,10 @@ import {
   diaryHref,
   diaryNeighbors,
   diarySummary,
-  finishedLabel,
   isEmptyDiary,
   parseDiaryYear,
   readingHeading,
+  timelineMarks,
 } from '../model';
 
 describe('parseDiaryYear', () => {
@@ -43,16 +43,6 @@ describe('diaryNeighbors', () => {
   });
 });
 
-describe('finishedLabel', () => {
-  it('완독 날짜가 있으면 월과 일을 쓴다', () => {
-    expect(finishedLabel({ finishedOn: '2026-04-02', month: 4 })).toBe('4월 2일');
-  });
-
-  it('완독 날짜가 없으면 달만 쓴다', () => {
-    expect(finishedLabel({ finishedOn: null, month: 2 })).toBe('2월');
-  });
-});
-
 describe('diarySummary', () => {
   it('맨 위 숫자 한 줄을 만든다', () => {
     expect(diarySummary({ bookCount: 7, sentenceCount: 132 })).toBe('책 7권, 문장 132개');
@@ -74,5 +64,25 @@ describe('isEmptyDiary', () => {
     expect(
       isEmptyDiary({ year: 1999, bookCount: 0, sentenceCount: 0, finished: [], reading: [] })
     ).toBe(true);
+  });
+});
+
+describe('timelineMarks', () => {
+  it('달은 바뀔 때만 적고, 날짜가 없는 책은 날이 없다', () => {
+    expect(
+      timelineMarks([
+        { finishedOn: '2026-04-02', month: 4 },
+        { finishedOn: '2026-04-20', month: 4 },
+        { finishedOn: null, month: 6 },
+        { finishedOn: null, month: 6 },
+        { finishedOn: '2026-11-09', month: 11 },
+      ])
+    ).toEqual([
+      { month: '4월', day: '2일' },
+      { month: null, day: '20일' },
+      { month: '6월', day: null },
+      { month: null, day: null },
+      { month: '11월', day: '9일' },
+    ]);
   });
 });

@@ -24,7 +24,7 @@ const DIARY: DiaryYear = {
 export default function YearDiarySkeleton() {
   return (
     <SkeletonScope label="일기장을 펼치는 중">
-      <YearDiary diary={DIARY} years={[]} today="2026-12-02" />
+      <YearDiary diary={DIARY} years={[]} today="2026-12-02" animate={false} />
     </SkeletonScope>
   );
 }

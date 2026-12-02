@@ -53,6 +53,13 @@ begin
 end;
 $$;
 
+create function t.shelf(p_user int) returns jsonb language plpgsql as $$
+begin
+  perform t.as_user(t.id(p_user));
+  return public.get_diary_shelf();
+end;
+$$;
+
 create function t.yrs(p_user int) returns jsonb language plpgsql as $$
 begin
   perform t.as_user(t.id(p_user));
@@ -75,6 +82,8 @@ insert into public.user_books(id, user_id, book_id, is_finished, finished_at, cr
   (t.id(51), t.id(1), t.id(50), false, null, '2026-01-05 00:00+00'),
   (t.id(61), t.id(1), t.id(60), false, '2023-06-01 00:00+00', '2026-01-06 00:00+00'),
   (t.id(71), t.id(1), t.id(70), true, '2026-08-01 00:00+00', '2026-01-07 00:00+00');
+update public.books set cover_url = 'https://covers.test/b1.jpg' where id = t.id(10);
+update public.books set cover_url = 'https://covers.test/b5.jpg' where id = t.id(50);
 insert into public.friends(user_id, friend_id, status, accepted_at) values
   (t.id(1), t.id(3), 'accepted', now());
 insert into public.entries(id, user_book_id, date, quote, note, is_private) values
@@ -97,19 +106,20 @@ declare
   fn text;
   v_bad text;
 begin
-  foreach fn in array array['public.get_diary_years()', 'public.get_diary_year(integer)'] loop
+  foreach fn in array array['public.get_diary_years()', 'public.get_diary_year(integer)', 'public.get_diary_shelf()'] loop
     if has_function_privilege('anon', fn, 'execute') then raise exception 'anon must not execute %', fn; end if;
     if not has_function_privilege('authenticated', fn, 'execute') then raise exception 'authenticated must execute %', fn; end if;
   end loop;
 
   select string_agg(p.proname, ',') into v_bad from pg_proc p
   where p.pronamespace = 'public'::regnamespace
-    and p.proname in ('get_diary_years', 'get_diary_year')
+    and p.proname in ('get_diary_years', 'get_diary_year', 'get_diary_shelf')
     and (not p.prosecdef or not coalesce(p.proconfig, '{}') @> array['search_path=""']);
   if v_bad is not null then raise exception 'must be security definer with empty search_path: %', v_bad; end if;
 
   perform set_config('request.jwt.claims', '', false);
   perform t.fails('no login years', $q$select public.get_diary_years()$q$, 'Authentication required');
+  perform t.fails('no login shelf', $q$select public.get_diary_shelf()$q$, 'Authentication required');
   perform t.fails('no login year', $q$select public.get_diary_year(2026)$q$, 'Authentication required');
 end;
 $$;
@@ -119,6 +129,43 @@ do $$
 begin
   perform t.eq('A years', t.yrs(1), '[2027, 2026, 2025]');
   perform t.eq('C no data', t.yrs(3), '[]');
+end;
+$$;
+
+-- ── 프로필의 해 목록(권수·문장 수·표지) ─────────────────────
+do $$
+declare
+  v jsonb := t.shelf(1);
+begin
+  -- 해는 get_diary_years와 같고, 숫자는 그 해의 연표와 같다.
+  perform t.eq('shelf years', (select jsonb_agg(x -> 'year') from jsonb_array_elements(v) x), t.yrs(1));
+  perform t.eq('shelf 2027', v -> 0, jsonb_build_object('year', 2027, 'bookCount', 1, 'sentenceCount', 1,
+    'covers', jsonb_build_array(jsonb_build_object('title', 'B2', 'coverUrl', null))));
+  -- 2026: 늦게 놓인 책부터 B7(8월), B1(4월), B3(2월).
+  perform t.eq('shelf 2026', v -> 1, jsonb_build_object('year', 2026, 'bookCount', 3, 'sentenceCount', 6,
+    'covers', jsonb_build_array(
+      jsonb_build_object('title', 'B7', 'coverUrl', null),
+      jsonb_build_object('title', 'B1', 'coverUrl', 'https://covers.test/b1.jpg'),
+      jsonb_build_object('title', 'B3', 'coverUrl', null))));
+  perform t.eq('shelf 2025', v -> 2, '{"year":2025,"bookCount":0,"sentenceCount":0,"covers":[]}');
+  perform t.eq('shelf C empty', t.shelf(3), '[]');
+end;
+$$;
+
+-- 표지는 다섯 권까지만 싣고 권수는 전부 센다.
+do $$
+declare
+  v jsonb;
+begin
+  insert into public.books(id, title) select t.id(200 + n), 'M' || n from generate_series(1, 6) n;
+  insert into public.user_books(id, user_id, book_id, is_finished, finished_at)
+    select t.id(300 + n), t.id(4), t.id(200 + n), true, make_timestamptz(2020, 3, n, 12, 0, 0, 'UTC') from generate_series(1, 6) n;
+  v := t.shelf(4);
+  perform t.eq('shelf cap count', v -> 0 -> 'bookCount', '6');
+  perform t.eq('shelf cap covers', (select jsonb_agg(x -> 'title') from jsonb_array_elements(v -> 0 -> 'covers') x),
+    '["M6", "M5", "M4", "M3", "M2"]');
+  delete from public.user_books where user_id = t.id(4);
+  delete from public.books where id in (select t.id(200 + n) from generate_series(1, 6) n);
 end;
 $$;
 
@@ -143,6 +190,8 @@ begin
   perform t.eq('B3 title', f -> 0 -> 'title', '"B3"');
   perform t.eq('B3 author', f -> 0 -> 'author', '"지은이"');
   perform t.eq('B3 bookId', f -> 0 -> 'bookId', to_jsonb(t.id(30)));
+  perform t.eq('B3 coverUrl', f -> 0 -> 'coverUrl', 'null');
+  perform t.eq('B1 coverUrl', f -> 1 -> 'coverUrl', '"https://covers.test/b1.jpg"');
 
   -- B1: 완독 2026-04-02(KST), 나만 보기 책 후기도 보인다.
   perform t.eq('B1 finishedOn', f -> 1 -> 'finishedOn', '"2026-04-02"');
@@ -163,8 +212,8 @@ begin
 
   -- 읽은 책: B5(2문장), B6(1문장). 마지막 기록 날짜순.
   perform t.eq('2026 reading', v -> 'reading', jsonb_build_array(
-    jsonb_build_object('userBookId', t.id(51), 'bookId', t.id(50), 'title', 'B5', 'sentenceCount', 2),
-    jsonb_build_object('userBookId', t.id(61), 'bookId', t.id(60), 'title', 'B6', 'sentenceCount', 1)));
+    jsonb_build_object('userBookId', t.id(51), 'bookId', t.id(50), 'title', 'B5', 'coverUrl', 'https://covers.test/b5.jpg', 'sentenceCount', 2),
+    jsonb_build_object('userBookId', t.id(61), 'bookId', t.id(60), 'title', 'B6', 'coverUrl', null, 'sentenceCount', 1)));
 end;
 $$;
 
@@ -177,18 +226,18 @@ begin
   perform t.eq('2027 bookCount', v -> 'bookCount', '1');
   perform t.eq('2027 sentenceCount', v -> 'sentenceCount', '1');
   perform t.eq('2027 B2', v -> 'finished' -> 0, jsonb_build_object(
-    'userBookId', t.id(21), 'bookId', t.id(20), 'title', 'B2', 'author', null,
+    'userBookId', t.id(21), 'bookId', t.id(20), 'title', 'B2', 'author', null, 'coverUrl', null,
     'finishedOn', '2027-01-01', 'month', 1, 'sentence', null, 'closing', null, 'closingMore', false));
   -- 판단 6: 2026에 완독한 B1이 2027에 문장을 남겼으면 2027의 읽고 있는 책에 들고, 완독 줄에는 없다.
   perform t.eq('2027 reading', v -> 'reading', jsonb_build_array(
-    jsonb_build_object('userBookId', t.id(11), 'bookId', t.id(10), 'title', 'B1', 'sentenceCount', 1)));
+    jsonb_build_object('userBookId', t.id(11), 'bookId', t.id(10), 'title', 'B1', 'coverUrl', 'https://covers.test/b1.jpg', 'sentenceCount', 1)));
   perform t.eq('2027 finished is B2 only', (select jsonb_agg(x ->> 'userBookId') from jsonb_array_elements(v -> 'finished') x),
     jsonb_build_array(t.id(21)));
 
   v := t.yr(1, 2025);
   perform t.eq('2025 B3 reading', v, jsonb_build_object('year', 2025, 'bookCount', 0, 'sentenceCount', 0,
     'finished', '[]'::jsonb,
-    'reading', jsonb_build_array(jsonb_build_object('userBookId', t.id(31), 'bookId', t.id(30), 'title', 'B3', 'sentenceCount', 0))));
+    'reading', jsonb_build_array(jsonb_build_object('userBookId', t.id(31), 'bookId', t.id(30), 'title', 'B3', 'coverUrl', null, 'sentenceCount', 0))));
 
   perform t.eq('2024 empty', t.yr(1, 2024),
     '{"year":2024,"bookCount":0,"sentenceCount":0,"finished":[],"reading":[]}');
@@ -211,6 +260,7 @@ begin
 
   perform t.same('A unchanged', t.yr(1, 2026), v_before);
   perform t.eq('C years', t.yrs(3), '[2026]');
+  perform t.eq('C shelf only C', t.shelf(3), '[{"year":2026,"bookCount":1,"sentenceCount":1,"covers":[{"title":"C책","coverUrl":null}]}]');
   perform t.eq('C 2026 only C', (select jsonb_agg(x ->> 'userBookId') from jsonb_array_elements(t.yr(3, 2026) -> 'finished') x),
     jsonb_build_array(t.id(81)));
   if t.yr(4, 2026)::text like '%' || t.id(11)::text || '%' then raise exception 'D must not see A books'; end if;
@@ -223,6 +273,7 @@ set role anon;
 do $$
 begin
   perform t.fails('anon years', $q$select public.get_diary_years()$q$, 'permission denied for function get_diary_years');
+  perform t.fails('anon shelf', $q$select public.get_diary_shelf()$q$, 'permission denied for function get_diary_shelf');
   perform t.fails('anon year', $q$select public.get_diary_year(2026)$q$, 'permission denied for function get_diary_year');
 end;
 $$;

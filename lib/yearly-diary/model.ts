@@ -32,11 +32,20 @@ export function diaryNeighbors(
   return { prev, next };
 }
 
-/** 여백의 날짜 라벨. '4월 2일' 또는 날짜가 없는 옛 책은 '2월'. */
-export function finishedLabel(row: Pick<DiaryFinishedRow, 'finishedOn' | 'month'>): string {
-  if (!row.finishedOn) return `${row.month}월`;
-  const [, m, d] = row.finishedOn.split('-').map(Number);
-  return `${m}월 ${d}일`;
+/**
+ * 연표 여백의 달·날 표시. 달은 앞줄과 달라질 때만 적는다(같은 달이 이어지면 날만).
+ * 날짜가 없는 옛 책은 날이 null이다.
+ */
+export function timelineMarks(
+  rows: Pick<DiaryFinishedRow, 'finishedOn' | 'month'>[]
+): { month: string | null; day: string | null }[] {
+  let prev: number | null = null;
+  return rows.map((row) => {
+    const month = row.month === prev ? null : `${row.month}월`;
+    prev = row.month;
+    const day = row.finishedOn ? `${Number(row.finishedOn.split('-')[2])}일` : null;
+    return { month, day };
+  });
 }
 
 /** 맨 위 숫자 한 줄. 0인 쪽은 적지 않는다("책 0권"으로 읽히지 않게). 둘 다 0이면 빈 글이다. */

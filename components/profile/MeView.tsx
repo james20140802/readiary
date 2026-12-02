@@ -17,6 +17,7 @@ import InviteSheet from './InviteSheet';
 import type { OwnSentences } from '@/lib/monthly-sentence/types';
 import MySentences from '@/components/monthly-sentence/MySentences';
 import DiaryYearList from '@/components/yearly-diary/DiaryYearList';
+import type { DiaryShelfYear } from '@/lib/yearly-diary/types';
 import s from './me.module.css';
 import { coverTier } from './coverTier';
 
@@ -51,7 +52,7 @@ export interface MeViewProps {
   /** 최근 석 달의 기록 시각 무늬(언제 읽었나) — 없거나 못 읽으면 그 칸을 그리지 않는다 */
   rhythm?: RhythmMonth[] | null;
   /** 해마다 일기장의 해 목록 — 없거나 못 읽으면 그 줄을 그리지 않는다 */
-  diaryYears?: number[] | null;
+  diaryYears?: DiaryShelfYear[] | null;
 }
 
 const MADE_COUNT = 3;

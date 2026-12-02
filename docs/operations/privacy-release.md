@@ -222,7 +222,7 @@ delete from public.notifications where type in ('excerpt_like','excerpt_comment'
 - 글을 나만 보기로 바꾼 직후 친구 쪽 브라우저·PWA 캐시 동작.
 - iOS 설치형 PWA 실기기에서 덮으며 입력 시트의 키보드 동작.
 
-## 해마다 일기장 (2026-12-02, DB 적용 완료 · 코드 머지 전)
+## 해마다 일기장 (2026-12-02, 첫 마이그레이션 적용 완료 · 표지 마이그레이션 적용 전 · 코드 머지 전)
 
 설계는 [책의 문장·덮으며·해마다 일기장 설계](../superpowers/specs/2026-11-29-book-sentence-closing-yearly-design.md)의 해마다 일기장 부분이다. 한 해에 다 읽은 책을 연표로 보여 주는 본인 전용 화면(`/profile/diary/[year]`)이다. 화면 문구에서는 덮으며를 책 후기라고 부른다. 새 테이블 없이 읽을 때 계산한다.
 
@@ -230,21 +230,24 @@ delete from public.notifications where type in ('excerpt_like','excerpt_comment'
 
 **본인에게 보이는 것.** 나만 보기 기록의 문장과 나만 보기 책 후기도 그대로 보인다. 본인 화면이기 때문이다. 책 후기는 앞 300자만 내려간다.
 
-**접근 경로.** `get_diary_years()`와 `get_diary_year(p_year integer)` 두 함수뿐이다. 둘 다 `security definer`, 빈 `search_path`이고 안에서 `auth.uid()`의 것만 읽는다. 다른 사람을 가리키는 인자가 없다. `anon`은 실행할 수 없고 `authenticated`만 실행한다. 로그인하지 않으면 `Authentication required`로 거절한다.
+**접근 경로.** `get_diary_years()`, `get_diary_year(p_year integer)`, `get_diary_shelf()` 세 함수뿐이다. `get_diary_shelf()`는 프로필의 해 목록에 쓰는 해별 권수·문장 수·표지 다섯 권까지(제목과 표지 주소)를 돌려준다. 책 표지 주소는 책 정보라 개인 기록이 아니다. 셋 다 `security definer`, 빈 `search_path`이고 안에서 `auth.uid()`의 것만 읽는다. 다른 사람을 가리키는 인자가 없다. `anon`은 실행할 수 없고 `authenticated`만 실행한다. 로그인하지 않으면 `Authentication required`로 거절한다.
 
 **확인한 것(코드).** `supabase/tests/yearly_diary_contract.sql`을 메모리 안의 격리된 DB 계약 테스트로 돌렸다. 이 테스트가 확인하는 것은 다음이다.
 
-- 두 함수의 `anon` 실행 불가, `authenticated` 실행 가능, `security definer`와 빈 `search_path`, 로그인 없는 호출의 거절.
+- 세 함수의 `anon` 실행 불가, `authenticated` 실행 가능, `security definer`와 빈 `search_path`, 로그인 없는 호출의 거절.
 - 해 목록: 기록이나 완독이 있는 해만, 최신 해부터. 자료가 없는 계정은 빈 목록.
 - 완독한 책이 완독일의 KST 날짜의 해에 놓이는 것(UTC로는 12월 31일인 완독이 이듬해 1월 1일).
 - 완독일이 빈 옛 책은 마지막 기록 날짜의 해에 놓이고 달만 갖는 것. 완독을 취소한 책은 완독 줄에 없는 것.
 - 나만 보기 책 후기가 본인 응답에 그대로 들어오는 것, 400자 책 후기가 300자로 잘리고 `closingMore`가 참인 것.
-- 읽고 있는 책 줄과 문장 수.
+- 읽고 있는 책 줄과 문장 수, 줄마다의 표지 주소.
+- 해 목록(`get_diary_shelf`)의 해가 `get_diary_years`와 같고 숫자가 그 해의 연표와 같은 것, 표지가 늦게 놓인 책부터 다섯 권까지인 것.
 - 다른 계정(수락된 친구 포함)의 책·기록·책 후기가 내 응답에 섞이지 않고, 남의 자료를 넣어도 내 응답이 글자 하나까지 같은 것.
 
 프로덕션 DB에서 확인한 것은 아니다.
 
 **적용 순서.** 마이그레이션 `20261202090000_yearly_diary.sql`은 2026-12-02에 SQL Editor로 프로덕션에 적용했다(이력 버전 `20261202134958`, 이름 `yearly_diary`). 적용 뒤 읽기 쿼리로 함수 둘의 인자, SECURITY DEFINER, 빈 `search_path`, anon 실행 권한 없음, authenticated 실행 권한 있음을 확인했다. 새 함수 둘만 더하므로 옛 코드가 돌아가는 동안 적용해도 안전하다.
+
+표지 마이그레이션 `20261202100000_yearly_diary_covers.sql`은 아직 프로덕션에 적용하지 않았다. `get_diary_year`의 응답에 `coverUrl` 키를 더하고 `get_diary_shelf`를 새로 만든다. 키와 함수를 더할 뿐이라 코드보다 먼저 적용해도 안전하다. 적용하기 전에 새 코드를 배포하면 프로필의 해 목록이 그려지지 않고(읽기 실패는 그 줄만 숨긴다) 연표의 표지는 제목으로 그린 표지로 나온다.
 
 **코드를 되돌릴 때.** 함수는 남겨도 된다. 옛 코드는 부르지 않는다.
 

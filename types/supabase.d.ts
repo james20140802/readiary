@@ -864,6 +864,7 @@ export type Database = {
       };
       get_diary_years: { Args: Record<PropertyKey, never>; Returns: Json };
       get_diary_year: { Args: { p_year: number }; Returns: Json };
+      get_diary_shelf: { Args: Record<PropertyKey, never>; Returns: Json };
       begin_photo_text_read: { Args: { p_version: number }; Returns: string };
       photo_text_consented: { Args: { p_version: number }; Returns: boolean };
       set_photo_text_consent: { Args: { p_version: number }; Returns: undefined };

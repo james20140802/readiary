@@ -1,12 +1,15 @@
 import Link from 'next/link';
 import type { DiaryYear } from '@/lib/yearly-diary/types';
+import BookCover from '@/components/books/BookCover';
+import TimelineReveal from './TimelineReveal';
+import st from './diary.module.css';
 import {
   diaryHref,
   diaryNeighbors,
   diarySummary,
-  finishedLabel,
   isEmptyDiary,
   readingHeading,
+  timelineMarks,
 } from '@/lib/yearly-diary/model';
 
 interface Props {
@@ -15,16 +18,20 @@ interface Props {
   years: number[];
   /** KST 'YYYY-MM-DD' */
   today: string;
+  /** false면 줄을 드러내는 움직임 없이 그린다(불러오는 동안의 자리용 화면) */
+  animate?: boolean;
 }
 
 const LINK_FOCUS =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 
-/** 한 해의 연표 — 책 상세의 원고 흐름(여백에 날짜, 본문에 책, 헤어라인)으로 완독한 책을 늘어놓는다. 읽기만 한다 */
-export default function YearDiary({ diary, years, today }: Props) {
+/** 한 해의 연표 — 일기장의 여백선을 시간의 축으로 삼아, 여백에 달과 날, 선 위에 점, 오른쪽에 표지와 책을 놓는다. 읽기만 한다 */
+export default function YearDiary({ diary, years, today, animate = true }: Props) {
   const { prev, next } = diaryNeighbors(years, diary.year);
   const empty = isEmptyDiary(diary);
   const summary = diarySummary(diary);
+  const marks = timelineMarks(diary.finished);
+  const List = animate ? TimelineReveal : 'ol';
 
   return (
     <div className="pb-12">
@@ -59,29 +66,58 @@ export default function YearDiary({ diary, years, today }: Props) {
       ) : (
         <>
           {diary.finished.length > 0 && (
-            <ol>
-              {diary.finished.map((row) => (
-                <li key={row.userBookId} className="border-t border-hairline">
-                  <Link href={`/books/${row.bookId}`} className={`flex gap-4 py-4 ${LINK_FOCUS}`}>
+            <List>
+              {diary.finished.map((row, i) => (
+                <li key={row.userBookId} className={st.row}>
+                  <span aria-hidden="true" className={st.rail} />
+                  <span aria-hidden="true" className={st.dot} />
+                  <Link
+                    href={`/books/${row.bookId}`}
+                    className={`col-span-3 grid grid-cols-subgrid py-5 ${st.link} ${LINK_FOCUS}`}
+                  >
                     <span
-                      data-skeleton
-                      className="w-[4.5rem] shrink-0 pt-1 font-sans text-caption text-ink-sub"
+                      className={`flex flex-col items-end pt-[0.2rem] font-sans text-caption ${st.date}`}
                     >
-                      {finishedLabel(row)}
-                    </span>
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span data-skeleton className="font-serif text-[20px] leading-[1.5] text-ink">
-                        『{row.title}』
-                      </span>
-                      {row.author && (
-                        <span data-skeleton className="font-sans text-caption text-ink-sub">
-                          {row.author}
+                      {marks[i].month && (
+                        <span data-skeleton className="text-ink">
+                          {marks[i].month}
                         </span>
                       )}
+                      {marks[i].day && (
+                        <span data-skeleton className="text-ink-sub">
+                          {marks[i].day}
+                        </span>
+                      )}
+                    </span>
+                    <span aria-hidden="true" />
+                    <span className={`flex min-w-0 flex-col ${st.body}`}>
+                      <span className="flex items-start gap-3">
+                        <BookCover
+                          title={row.title}
+                          coverUrl={row.coverUrl}
+                          shadow="none"
+                          sizes="48px"
+                          titleSize={8}
+                          className={`w-12 shrink-0 ${st.flat} ${st.cover}`}
+                        />
+                        <span className="flex min-w-0 flex-col pt-0.5">
+                          <span
+                            data-skeleton
+                            className="break-words font-serif text-[20px] leading-[1.45] text-ink"
+                          >
+                            『{row.title}』
+                          </span>
+                          {row.author && (
+                            <span data-skeleton className="font-sans text-caption text-ink-sub">
+                              {row.author}
+                            </span>
+                          )}
+                        </span>
+                      </span>
                       {row.sentence && (
                         <span
                           data-skeleton
-                          className="mt-2 line-clamp-4 whitespace-pre-wrap break-words font-serif text-quote text-ink"
+                          className="mt-3 line-clamp-4 whitespace-pre-wrap break-words font-serif text-note text-ink"
                         >
                           “{row.sentence}”
                         </span>
@@ -89,7 +125,7 @@ export default function YearDiary({ diary, years, today }: Props) {
                       {row.closing && (
                         <span
                           data-skeleton
-                          className="mt-2 line-clamp-3 whitespace-pre-wrap break-words font-serif text-[17px] leading-[1.65] text-ink-sub"
+                          className="mt-2 line-clamp-3 whitespace-pre-wrap break-words font-serif text-[16px] leading-[1.65] text-ink-sub"
                         >
                           책 후기 — {row.closing}
                           {row.closingMore ? '…' : ''}
@@ -99,7 +135,7 @@ export default function YearDiary({ diary, years, today }: Props) {
                   </Link>
                 </li>
               ))}
-            </ol>
+            </List>
           )}
 
           {diary.reading.length > 0 && (
@@ -112,8 +148,16 @@ export default function YearDiary({ diary, years, today }: Props) {
                   <li key={row.userBookId}>
                     <Link
                       href={`/books/${row.bookId}`}
-                      className={`flex min-h-11 items-baseline gap-2 py-2 pl-[5.5rem] ${LINK_FOCUS}`}
+                      className={`flex min-h-11 items-center gap-3 py-2 ${st.link} ${LINK_FOCUS}`}
                     >
+                      <BookCover
+                        title={row.title}
+                        coverUrl={row.coverUrl}
+                        shadow="none"
+                        sizes="32px"
+                        titleSize={6}
+                        className={`w-8 shrink-0 ${st.flat} ${st.cover}`}
+                      />
                       <span
                         data-skeleton
                         className="min-w-0 break-words font-serif text-[18px] text-ink"

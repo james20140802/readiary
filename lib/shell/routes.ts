@@ -42,8 +42,6 @@ export const MARGIN_PLAIN: readonly RegExp[] = [
   /^\/social\/u\/[^/]+$/,
   /^\/social\/u\/[^/]+\/books(?:\/[^/]+)?$/,
   /^\/social\/talk\/(?!new$)[^/]+$/,
-  // 해마다 일기장 — 한 해의 연표
-  /^\/profile\/diary\/[^/]+$/,
 ];
 
 /** 같은 경로이거나 `접두사/…`일 때만 맞는다 (`/sharing`은 `/share`가 아니다) */
