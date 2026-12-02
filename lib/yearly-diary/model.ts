@@ -1,0 +1,55 @@
+import type { DiaryFinishedRow, DiaryYear } from './types';
+
+const YEAR_PATTERN = /^\d{4}$/;
+const MIN_YEAR = 1900;
+const MAX_YEAR = 2100;
+
+/** URL의 해 조각을 읽는다. 네 자리 숫자이고 1900~2100일 때만 해다. */
+export function parseDiaryYear(param: string): number | null {
+  if (!YEAR_PATTERN.test(param)) return null;
+  const year = Number(param);
+  return year >= MIN_YEAR && year <= MAX_YEAR ? year : null;
+}
+
+export function diaryHref(year: number): string {
+  return `/profile/diary/${year}`;
+}
+
+/**
+ * 해 목록에서 이전·다음 해. 목록에 없는 해라도 가장 가까운 이웃을 준다.
+ * prev는 year보다 이른 해 중 가장 늦은 해, next는 year보다 늦은 해 중 가장 이른 해다.
+ */
+export function diaryNeighbors(
+  years: number[],
+  year: number
+): { prev: number | null; next: number | null } {
+  let prev: number | null = null;
+  let next: number | null = null;
+  for (const y of years) {
+    if (y < year && (prev === null || y > prev)) prev = y;
+    if (y > year && (next === null || y < next)) next = y;
+  }
+  return { prev, next };
+}
+
+/** 여백의 날짜 라벨. '4월 2일' 또는 날짜가 없는 옛 책은 '2월'. */
+export function finishedLabel(row: Pick<DiaryFinishedRow, 'finishedOn' | 'month'>): string {
+  if (!row.finishedOn) return `${row.month}월`;
+  const [, m, d] = row.finishedOn.split('-').map(Number);
+  return `${m}월 ${d}일`;
+}
+
+/** 맨 위 숫자 한 줄. */
+export function diarySummary(d: Pick<DiaryYear, 'bookCount' | 'sentenceCount'>): string {
+  return `책 ${d.bookCount}권, 문장 ${d.sentenceCount}개`;
+}
+
+/** 읽은 책 줄의 제목. today는 KST 'YYYY-MM-DD'다. */
+export function readingHeading(year: number, today: string): string {
+  return year === Number(today.slice(0, 4)) ? '읽고 있는 책' : '이 해에 읽던 책';
+}
+
+/** 완독한 책도 읽은 책도 없으면 빈 해다. */
+export function isEmptyDiary(d: DiaryYear): boolean {
+  return d.finished.length === 0 && d.reading.length === 0;
+}
