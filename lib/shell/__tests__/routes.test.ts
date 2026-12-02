@@ -122,3 +122,13 @@ describe('오늘', () => {
     expect(frameFor('/todayx')).toBe('plain');
   });
 });
+
+describe('해마다 일기장', () => {
+  it('연표는 프로필 아래지만 plain 틀에 여백선, 탭은 나', () => {
+    expect(frameFor('/profile/diary/2026')).toBe('plain');
+    expect(ruledFor('plain', '/profile/diary/2026')).toBe('margin');
+    expect(tabFor('/profile/diary/2026')).toBe('me');
+    expect(frameFor('/profile')).toBe('leaves');
+    expect(frameFor('/profile/edit')).toBe('leaves');
+  });
+});
