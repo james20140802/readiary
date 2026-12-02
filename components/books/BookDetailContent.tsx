@@ -134,7 +134,7 @@ export default function BookDetailContent({
     setBookClosing(next);
     setClosingSheet(null);
     toast.success(
-      edited ? '덮으며를 고쳤어요.' : '덮으며 남겼어요.',
+      edited ? '책 후기를 고쳤어요.' : '책 후기를 남겼어요.',
       next.closing?.isPrivate ? { description: '나만 보여요' } : undefined
     );
     router.refresh();
@@ -142,7 +142,7 @@ export default function BookDetailContent({
   const handleClosingDeleted = (next: OwnBookClosing) => {
     setBookClosing(next);
     setClosingSheet(null);
-    toast.success('덮으며 남긴 글을 지웠어요.');
+    toast.success('책 후기를 지웠어요.');
     router.refresh();
   };
   const [prevFinished, setPrevFinished] = useState(userBook.is_finished);

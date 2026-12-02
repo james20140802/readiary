@@ -148,7 +148,7 @@ function show(
 }
 
 /** 원고는 모바일 장과 데스크톱 칸에 두 번 그려진다 — 첫 구역 */
-const regions = () => screen.queryAllByRole('region', { name: '덮으며' });
+const regions = () => screen.queryAllByRole('region', { name: '책 후기' });
 
 describe('책 상세의 덮으며', () => {
   it('완독한 책이면 마지막 기록 뒤에 놓인다 — 정렬을 바꿔도 뒤', () => {
@@ -184,20 +184,20 @@ describe('책 상세의 덮으며', () => {
   it('읽는 중인 책에는 글이 있어도 구역이 없다', () => {
     show(ownClosing(), { finished: false });
     expect(regions().length).toBe(0);
-    expect(screen.queryByText('덮으며')).toBeNull();
+    expect(screen.queryByText('책 후기')).toBeNull();
   });
 
   it('closing이 null이거나 글이 없으면 구역도 글자도 없다', () => {
     show(null);
     expect(regions().length).toBe(0);
-    expect(screen.queryByText('덮으며')).toBeNull();
+    expect(screen.queryByText('책 후기')).toBeNull();
     cleanup();
     show({ mode: 'own', closing: null });
     expect(regions().length).toBe(0);
-    expect(screen.queryByText('덮으며')).toBeNull();
+    expect(screen.queryByText('책 후기')).toBeNull();
     cleanup();
     show(undefined);
-    expect(screen.queryByText('덮으며')).toBeNull();
+    expect(screen.queryByText('책 후기')).toBeNull();
   });
 
   it('기록이 없는 책에서도 보인다', () => {
@@ -264,7 +264,7 @@ describe('덮으며 쓰는 길', () => {
     fireEvent.click(screen.getByText('저장 흉내'));
     expect(regions().length).toBe(2);
     expect(screen.getAllByText('방금 남긴 글').length).toBe(2);
-    expect(toast.success).toHaveBeenCalledWith('덮으며 남겼어요.', undefined);
+    expect(toast.success).toHaveBeenCalledWith('책 후기를 남겼어요.', undefined);
     expect(sheet().dataset.open).toBe('false');
   });
 
@@ -272,14 +272,16 @@ describe('덮으며 쓰는 길', () => {
     show({ mode: 'own', closing: null });
     fireEvent.click(screen.getAllByTestId('menu-closing')[0]);
     fireEvent.click(screen.getByText('나만 저장 흉내'));
-    expect(toast.success).toHaveBeenCalledWith('덮으며 남겼어요.', { description: '나만 보여요' });
+    expect(toast.success).toHaveBeenCalledWith('책 후기를 남겼어요.', {
+      description: '나만 보여요',
+    });
   });
 
   it('고치기에서 저장하면 고쳤다는 토스트', () => {
     show(ownClosing());
     fireEvent.click(screen.getAllByTestId('menu-closing')[0]);
     fireEvent.click(screen.getByText('저장 흉내'));
-    expect(toast.success).toHaveBeenCalledWith('덮으며를 고쳤어요.', undefined);
+    expect(toast.success).toHaveBeenCalledWith('책 후기를 고쳤어요.', undefined);
     expect(screen.queryByText('덮으며 본문이에요')).toBeNull();
   });
 
@@ -288,7 +290,7 @@ describe('덮으며 쓰는 길', () => {
     fireEvent.click(screen.getAllByTestId('menu-closing')[0]);
     fireEvent.click(screen.getByText('삭제 흉내'));
     expect(regions().length).toBe(0);
-    expect(toast.success).toHaveBeenCalledWith('덮으며 남긴 글을 지웠어요.');
+    expect(toast.success).toHaveBeenCalledWith('책 후기를 지웠어요.');
     expect(sheet().dataset.open).toBe('false');
   });
 

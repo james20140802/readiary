@@ -220,8 +220,8 @@ export default function BookActionsMenu({
         <p className="break-words font-serif text-[18px] font-semibold text-ink">{title}</p>
         <div className="mt-3 space-y-2 font-serif text-[17px] leading-[1.65] text-ink-sub">
           <p>
-            이 책과 남긴 문장·생각, 덮으며 남긴 글이 모두 지워져요. 덧붙인 생각, 댓글과 좋아요도
-            함께 지워져요.
+            이 책과 남긴 문장·생각, 책 후기가 모두 지워져요. 덧붙인 생각, 댓글과 좋아요도 함께
+            지워져요.
           </p>
           <p>공유 링크로도 볼 수 없게 되고, 지운 기록은 되돌릴 수 없어요.</p>
         </div>

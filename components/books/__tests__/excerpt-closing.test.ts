@@ -30,7 +30,7 @@ const base = {
 };
 const closing = { body: '첫 줄\n둘째 줄', createdAt: '2026-03-20T03:00:00.000Z' };
 
-const section = (c: HTMLElement) => c.querySelector('section[aria-label="덮으며"]') as HTMLElement;
+const section = (c: HTMLElement) => c.querySelector('section[aria-label="책 후기"]') as HTMLElement;
 const colophon = (c: HTMLElement) => c.querySelector('.border-t.border-ink') as HTMLElement;
 
 describe('발췌집의 덮으며', () => {

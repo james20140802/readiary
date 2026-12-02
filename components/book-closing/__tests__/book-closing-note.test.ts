@@ -11,8 +11,8 @@ const BODY = '첫 줄이에요.\n둘째 줄이에요.';
 describe('BookClosingNote', () => {
   it('덮으며 구역에 본문을 줄바꿈 그대로 놓는다', () => {
     render(h(BookClosingNote, { body: BODY, createdAt: '2026-11-20T09:00:00Z' }));
-    const region = screen.getByRole('region', { name: '덮으며' });
-    expect(within(region).getByText('덮으며')).toBeTruthy();
+    const region = screen.getByRole('region', { name: '책 후기' });
+    expect(within(region).getByText('책 후기')).toBeTruthy();
     const body = within(region).getByText(/첫 줄이에요/);
     expect(body.textContent).toBe(BODY);
     expect(body.className).toContain('whitespace-pre-wrap');

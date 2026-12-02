@@ -42,7 +42,7 @@ describe('책 메뉴의 덮으며 줄', () => {
   });
 
   it('읽는 중이거나 closing이 없으면 줄이 없다', () => {
-    const none = (names: (string | undefined)[]) => names.every((n) => !n?.startsWith('덮으며'));
+    const none = (names: (string | undefined)[]) => names.every((n) => !n?.startsWith('책 후기'));
     expect(
       none(rowNames(open({ isFinished: false, closing: { has: false, onOpen: vi.fn() } })))
     ).toBe(true);
@@ -98,6 +98,6 @@ describe('책 메뉴의 덮으며 줄', () => {
   it('책 지우기 확인이 덮으며 남긴 글도 지워진다고 알린다', () => {
     open({});
     fireEvent.click(screen.getByText('이 책 지우기'));
-    expect(screen.getByText(/덮으며 남긴 글이 모두 지워져요/)).toBeTruthy();
+    expect(screen.getByText(/책 후기가 모두 지워져요/)).toBeTruthy();
   });
 });

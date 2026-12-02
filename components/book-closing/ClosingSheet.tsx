@@ -15,8 +15,8 @@ import {
 import { CLOSING_MAX } from '@/lib/book-closing/model';
 import type { OwnBookClosing, OwnBookClosingText } from '@/lib/book-closing/types';
 
-const SAVE_FAILED = '덮으며를 남기지 못했어요. 잠시 뒤 다시 해 주세요.';
-const DELETE_FAILED = '덮으며를 지우지 못했어요. 잠시 뒤 다시 해 주세요.';
+const SAVE_FAILED = '책 후기를 남기지 못했어요. 잠시 뒤 다시 해 주세요.';
+const DELETE_FAILED = '책 후기를 지우지 못했어요. 잠시 뒤 다시 해 주세요.';
 
 interface ClosingSheetProps {
   open: boolean;
@@ -87,9 +87,8 @@ export default function ClosingSheet({
   const editing = initial !== null;
   const dirty = body !== startBody || isPrivate !== startPrivate;
   const busy = action.busy;
-  const title = invite && !editing ? '다 읽은 책으로 꽂았어요.' : '덮으며';
-  const label =
-    invite && !editing ? '이 책을 덮으며 남길 말이 있나요?' : '이 책을 덮으며 남기는 글';
+  const title = invite && !editing ? '다 읽은 책으로 꽂았어요.' : '책 후기';
+  const label = invite && !editing ? '이 책을 덮으며 남길 말이 있나요?' : '이 책에 남기는 후기';
 
   const backToWrite = () => {
     setError(null);
@@ -246,9 +245,7 @@ export default function ClosingSheet({
 
       {view === 'delete' && (
         <div>
-          <p className="font-serif text-[18px] leading-[1.7] text-ink">
-            덮으며 남긴 글을 지울까요?
-          </p>
+          <p className="font-serif text-[18px] leading-[1.7] text-ink">책 후기를 지울까요?</p>
           <p className="mt-1 font-serif text-[17px] leading-[1.65] text-ink-sub">
             지운 글은 되돌릴 수 없어요.
           </p>

@@ -70,7 +70,7 @@ export default function UnfinishBookSheet({
       <p className="font-serif text-[18px] leading-[1.7] text-ink-sub">
         이 책은 다시 읽는 중으로 돌아가고, 발췌집은 다음에 다 읽을 때까지 닫혀요. 남긴 기록과 문장은
         그대로 남아요.
-        {hasClosing ? ' 덮으며 남긴 글은 보관돼요.' : ''}
+        {hasClosing ? ' 책 후기는 보관돼요.' : ''}
       </p>
       {error && (
         <p role="alert" className="mt-3 font-sans text-caption text-danger">

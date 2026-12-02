@@ -19,9 +19,9 @@ const base = { open: true, onClose: vi.fn(), userBookId: 'ub', onUnfinish: vi.fn
 describe('완독 취소 시트', () => {
   it('덮으며가 있을 때만 보관된다고 알린다', () => {
     render(h(UnfinishBookSheet, { ...base, hasClosing: true }));
-    expect(screen.getByText(/덮으며 남긴 글은 보관돼요\./)).toBeTruthy();
+    expect(screen.getByText(/책 후기는 보관돼요\./)).toBeTruthy();
     cleanup();
     render(h(UnfinishBookSheet, base));
-    expect(screen.queryByText(/덮으며 남긴 글은 보관돼요/)).toBeNull();
+    expect(screen.queryByText(/책 후기는 보관돼요/)).toBeNull();
   });
 });

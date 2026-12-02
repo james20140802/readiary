@@ -13,7 +13,7 @@ const NO_STORE = 'private, no-store, max-age=0';
 const BODY_MESSAGE = '글을 확인해 주세요. 10,000자까지 남길 수 있어요.';
 const KNOWN_MESSAGE = '다시 열어서 시도해 주세요.';
 const STALE_MESSAGE =
-  '다른 곳에서 이 책의 덮으며가 바뀌었어요. 쓰던 글을 따로 옮겨 두고, 닫았다 다시 열어 주세요.';
+  '다른 곳에서 이 책의 후기가 바뀌었어요. 쓰던 글을 따로 옮겨 두고, 닫았다 다시 열어 주세요.';
 const KNOWN = '2026-11-25T09:00:00.123456+00:00';
 
 const req = (method: string, body: unknown) =>
@@ -146,7 +146,9 @@ describe('PUT /api/book-closings', () => {
       put({ userBookId: book, body: '글', isPrivate: false, knownUpdatedAt: null })
     );
     expect(response.status).toBe(500);
-    expect((await response.json()).error).toBe('덮으며를 남기지 못했어요. 잠시 뒤 다시 해 주세요.');
+    expect((await response.json()).error).toBe(
+      '책 후기를 남기지 못했어요. 잠시 뒤 다시 해 주세요.'
+    );
     expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain('비밀 글');
   });
 });
@@ -194,6 +196,8 @@ describe('DELETE /api/book-closings', () => {
     rpc.mockResolvedValue({ data: null, error: { code: 'XX000', message: 'x' } });
     const response = await DELETE(del({ userBookId: book, knownUpdatedAt: null }));
     expect(response.status).toBe(500);
-    expect((await response.json()).error).toBe('덮으며를 지우지 못했어요. 잠시 뒤 다시 해 주세요.');
+    expect((await response.json()).error).toBe(
+      '책 후기를 지우지 못했어요. 잠시 뒤 다시 해 주세요.'
+    );
   });
 });

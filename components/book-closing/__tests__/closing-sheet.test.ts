@@ -60,7 +60,7 @@ const initial: OwnBookClosingText = {
   updatedAt: '2026-11-25T09:00:00.123456+00:00',
 };
 const STALE =
-  '다른 곳에서 이 책의 덮으며가 바뀌었어요. 쓰던 글을 따로 옮겨 두고, 닫았다 다시 열어 주세요.';
+  '다른 곳에서 이 책의 후기가 바뀌었어요. 쓰던 글을 따로 옮겨 두고, 닫았다 다시 열어 주세요.';
 
 let onClose: Mock<() => void>;
 let onSaved: Mock<(next: OwnBookClosing) => void>;
@@ -113,8 +113,8 @@ describe('ClosingSheet', () => {
   it('invite가 아니면 다음에가 없고 제목은 덮으며', () => {
     mount();
     expect(screen.queryByRole('button', { name: '다음에' })).toBeNull();
-    expect(screen.getByText('덮으며')).toBeTruthy();
-    expect(screen.getByLabelText('이 책을 덮으며 남기는 글')).toBeTruthy();
+    expect(screen.getByText('책 후기')).toBeTruthy();
+    expect(screen.getByLabelText('이 책에 남기는 후기')).toBeTruthy();
   });
 
   it('글을 쓰고 남기면 한 번만 저장하고 응답 값으로 onSaved를 부른다', async () => {
@@ -180,7 +180,7 @@ describe('ClosingSheet', () => {
     expect(field().value).toBe('예전 글');
     expect(screen.getByRole('button', { name: '고쳐 남기기' })).toBeTruthy();
     click('지우기');
-    expect(screen.getByText('덮으며 남긴 글을 지울까요?')).toBeTruthy();
+    expect(screen.getByText('책 후기를 지울까요?')).toBeTruthy();
     expect(screen.getByText('지운 글은 되돌릴 수 없어요.')).toBeTruthy();
     click('지우기');
     await waitFor(() => expect(onDeleted).toHaveBeenCalledWith(empty));
@@ -193,7 +193,7 @@ describe('ClosingSheet', () => {
     click('지우기');
     click('지우기');
     expect((await screen.findByRole('alert')).textContent).toBe(
-      '덮으며를 지우지 못했어요. 잠시 뒤 다시 해 주세요.'
+      '책 후기를 지우지 못했어요. 잠시 뒤 다시 해 주세요.'
     );
     click('그대로 두기');
     expect(field().value).toBe('예전 글');
@@ -207,7 +207,7 @@ describe('ClosingSheet', () => {
     click('지우기');
     click('지우기');
     expect((await screen.findByRole('alert')).textContent).toBe(
-      '덮으며를 지우지 못했어요. 잠시 뒤 다시 해 주세요.'
+      '책 후기를 지우지 못했어요. 잠시 뒤 다시 해 주세요.'
     );
   });
 
@@ -269,11 +269,11 @@ describe('ClosingSheet', () => {
     mount({ initial });
     type('고치던 글');
     click('지우기');
-    expect(screen.getByText('덮으며 남긴 글을 지울까요?')).toBeTruthy();
+    expect(screen.getByText('책 후기를 지울까요?')).toBeTruthy();
     click('닫기');
     expect(onClose).not.toHaveBeenCalled();
     expect(client.deleteBookClosing).not.toHaveBeenCalled();
-    expect(screen.queryByText('덮으며 남긴 글을 지울까요?')).toBeNull();
+    expect(screen.queryByText('책 후기를 지울까요?')).toBeNull();
     expect(field().value).toBe('고치던 글');
     expect(document.activeElement).toBe(field());
   });

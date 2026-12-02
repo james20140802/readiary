@@ -52,7 +52,7 @@ export async function PUT(request: Request) {
   if (error)
     return rpcFailure(
       error,
-      '덮으며를 남기지 못했어요. 잠시 뒤 다시 해 주세요.',
+      '책 후기를 남기지 못했어요. 잠시 뒤 다시 해 주세요.',
       'Book closing API failed:'
     );
   return NextResponse.json({ closing: data }, { headers: sentenceHeaders });
@@ -82,7 +82,7 @@ export async function DELETE(request: Request) {
   if (error)
     return rpcFailure(
       error,
-      '덮으며를 지우지 못했어요. 잠시 뒤 다시 해 주세요.',
+      '책 후기를 지우지 못했어요. 잠시 뒤 다시 해 주세요.',
       'Book closing API failed:'
     );
   return NextResponse.json({ closing: data }, { headers: sentenceHeaders });

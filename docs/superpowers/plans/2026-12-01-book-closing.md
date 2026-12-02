@@ -26,7 +26,7 @@
 **계획자 판단(설계가 비워 둔 것)** — 검토에서 바꿀 수 있다.
 
 1. 공개 범위 토글은 고칠 때뿐 아니라 **처음 쓸 때도** 보인다. 처음부터 나만 보기로 남길 수 없으면 글이 잠깐이라도 친구에게 열리기 때문이다.
-2. 완독 취소 시트의 `덮으며 남긴 글은 보관돼요.`는 글이 있는 책에서만 보인다.
+2. 완독 취소 시트의 `책 후기는 보관돼요.`는 글이 있는 책에서만 보인다.
 3. 덮으며를 읽어 오지 못한 화면(prop이 `null`)에서는 권유도, 책 메뉴의 쓰기 줄도 띄우지 않는다. 저장이 덮어쓰기(upsert)라 있는 글을 모르고 지울 수 있어서다.
 4. 내보내는 이미지(`ExcerptBooklet`)에는 덮으며를 싣지 않는다. 화면의 발췌집에만 놓는다.
 5. 완독 직후 권유는 완독 시트를 닫고 새 시트로 띄운다(설계 9절이 맡긴 것).
@@ -142,8 +142,8 @@ export async function deleteBookClosing(userBookId: string, knownUpdatedAt: stri
 API: `PUT /api/book-closings` 본문 `{userBookId, body, isPrivate, knownUpdatedAt}` → `{closing: OwnBookClosing}`. `DELETE /api/book-closings` 본문 `{userBookId, knownUpdatedAt}` → `{closing: OwnBookClosing}`. RPC에는 `body.trim()`과 `knownUpdatedAt` 글자를 그대로 넘긴다. 응답 헤더는 `sentenceHeaders`(저장 금지). 로그인 안 했으면 `unauthorized(sentenceHeaders)`.
 
 - 입력 검사(400): `userBookId`가 uuid가 아니면 `책을 확인해 주세요.`, `body`가 문자열이 아니거나 `body.trim()`의 길이가 1~`CLOSING_MAX` 밖이면 `글을 확인해 주세요. 10,000자까지 남길 수 있어요.`, `isPrivate`가 boolean이 아니면 `공개 범위를 확인해 주세요.`, `knownUpdatedAt`이 null도 날짜로 읽히는 문자열도 아니면 `다시 열어서 시도해 주세요.`
-- `MESSAGES`에 더할 것: `not_finished: '다 읽은 책에만 남길 수 있어요.'`, `invalid_body: '글을 확인해 주세요. 10,000자까지 남길 수 있어요.'`, `stale_closing: '다른 곳에서 이 책의 덮으며가 바뀌었어요. 쓰던 글을 따로 옮겨 두고, 닫았다 다시 열어 주세요.'`. 알려진 예외의 400 응답에는 예외 이름을 `code`로 함께 담는다.
-- `rpcFailure` fallback: PUT `덮으며를 남기지 못했어요. 잠시 뒤 다시 해 주세요.`, DELETE `덮으며를 지우지 못했어요. 잠시 뒤 다시 해 주세요.`, 라벨 `'Book closing API failed:'`
+- `MESSAGES`에 더할 것: `not_finished: '다 읽은 책에만 남길 수 있어요.'`, `invalid_body: '글을 확인해 주세요. 10,000자까지 남길 수 있어요.'`, `stale_closing: '다른 곳에서 이 책의 후기가 바뀌었어요. 쓰던 글을 따로 옮겨 두고, 닫았다 다시 열어 주세요.'`. 알려진 예외의 400 응답에는 예외 이름을 `code`로 함께 담는다.
+- `rpcFailure` fallback: PUT `책 후기를 남기지 못했어요. 잠시 뒤 다시 해 주세요.`, DELETE `책 후기를 지우지 못했어요. 잠시 뒤 다시 해 주세요.`, 라벨 `'Book closing API failed:'`
 
 - [ ] **Step 1: 실패하는 테스트.** `app/api/book-sentences/__tests__`와 `lib/book-sentence/__tests__`의 mock 방식을 따른다.
   - route: 비로그인 401, 위 400 세 가지와 공백뿐인 본문·10,001자 본문, RPC가 `not_finished`를 던지면 400과 그 문구, 모르는 오류면 500과 fallback, 성공하면 `{closing}`과 RPC 인자(`p_user_book_id`, `p_body`, `p_is_private`). DELETE도 400·성공.
@@ -187,14 +187,14 @@ export default function ClosingSheet(props: {
 | 상태 | 시트 제목 | 입력 라벨 | 버튼 |
 | --- | --- | --- | --- |
 | 권유(`invite`, 글 없음) | `다 읽은 책으로 꽂았어요.` | `이 책을 덮으며 남길 말이 있나요?` | `다음에`(보조) · `남기기`(주요) |
-| 책 메뉴에서 새로 쓰기 | `덮으며` | `이 책을 덮으며 남기는 글` | `남기기` |
-| 고치기(`initial` 있음) | `덮으며` | `이 책을 덮으며 남기는 글` | `지우기`(danger 글 버튼) · `고쳐 남기기` |
+| 책 메뉴에서 새로 쓰기 | `덮으며` | `이 책에 남기는 후기` | `남기기` |
+| 고치기(`initial` 있음) | `덮으며` | `이 책에 남기는 후기` | `지우기`(danger 글 버튼) · `고쳐 남기기` |
 
 - 입력은 `Textarea variant="line"`, `maxLength={CLOSING_MAX}`, 열리면 입력에 초점. 내용이 공백뿐이면 주요 버튼이 꺼져 있다.
 - 나만 보기 줄은 `EntryFormBody`와 같은 모양(`Switch`, 라벨 `나만 보기`). 도움말: 켜면 `나만 볼 수 있어요.`, 끄면 `친구가 볼 수 있어요.` 기본은 `initial?.isPrivate ?? false`.
-- 저장 중: 주요 버튼 `남기는 중…`, 모든 버튼·입력 잠금, 닫기 무시(`useActionLock`). 실패하면 시트와 글을 그대로 두고 `role="alert"`로 `error.userMessage ?? '덮으며를 남기지 못했어요. 잠시 뒤 다시 해 주세요.'`. `SessionExpiredError`면 문구 없이 그대로 둔다.
+- 저장 중: 주요 버튼 `남기는 중…`, 모든 버튼·입력 잠금, 닫기 무시(`useActionLock`). 실패하면 시트와 글을 그대로 두고 `role="alert"`로 `error.userMessage ?? '책 후기를 남기지 못했어요. 잠시 뒤 다시 해 주세요.'`. `SessionExpiredError`면 문구 없이 그대로 둔다.
 - 쓰던 글이 처음 값과 다른데(본문 또는 나만 보기) 닫으려 하면(Esc·바깥·닫기 버튼·`다음에`) 시트 안이 확인으로 바뀐다: `쓰던 글을 버릴까요?` / `계속 쓰기`(기본 초점) · `버리기`. 바뀐 것이 없으면 바로 닫는다.
-- `지우기`를 누르면 시트 안이 확인으로 바뀐다: `덮으며 남긴 글을 지울까요?` / `지운 글은 되돌릴 수 없어요.` / `그대로 두기`(기본 초점) · `지우기`. 지우는 중 `지우는 중…`. 실패 문구 `덮으며를 지우지 못했어요. 잠시 뒤 다시 해 주세요.`
+- `지우기`를 누르면 시트 안이 확인으로 바뀐다: `책 후기를 지울까요?` / `지운 글은 되돌릴 수 없어요.` / `그대로 두기`(기본 초점) · `지우기`. 지우는 중 `지우는 중…`. 실패 문구 `책 후기를 지우지 못했어요. 잠시 뒤 다시 해 주세요.`
 - 시트가 닫혔다 다시 열리면 입력·확인 상태가 `initial`로 돌아간다.
 
 - [ ] **Step 1: 실패하는 테스트**(client mock, `@/components/ui/Sheet`는 `open`일 때 children과 제목을 그리고 `onClose`를 부를 닫기 버튼을 두는 간단한 mock):
@@ -233,7 +233,7 @@ export default function BookClosingNote(props: { body: string; createdAt: string
 closing?: BookClosing | null;
 ```
 
-- `BookClosingNote`: `<section aria-label="덮으며">`. 위에 헤어라인(`border-t border-hairline`), 여백 쪽에 작은 라벨 `덮으며`(`font-sans text-overline text-ink-sub`)와 쓴 날(`shortDate(closingDate(createdAt))`, `EntryCard`의 날짜와 같은 `font-mono` 모양), 본문은 `whitespace-pre-wrap break-words font-serif text-[20px] leading-[1.65] text-ink`. `isPrivate`면 날짜 옆에 `나만 보기`. 좋아요·댓글·링크 없음. 칸 배치는 `EntryCard`의 마진 노트 배치(모바일 위아래, lg 좌우)를 따른다.
+- `BookClosingNote`: `<section aria-label="책 후기">`. 위에 헤어라인(`border-t border-hairline`), 여백 쪽에 작은 라벨 `덮으며`(`font-sans text-overline text-ink-sub`)와 쓴 날(`shortDate(closingDate(createdAt))`, `EntryCard`의 날짜와 같은 `font-mono` 모양), 본문은 `whitespace-pre-wrap break-words font-serif text-[20px] leading-[1.65] text-ink`. `isPrivate`면 날짜 옆에 `나만 보기`. 좋아요·댓글·링크 없음. 칸 배치는 `EntryCard`의 마진 노트 배치(모바일 위아래, lg 좌우)를 따른다.
 - `BookDetailContent`: `closing` prop을 `sentence`와 같은 방식(`useState` + 이전 prop 비교)으로 상태 `bookClosing`에 담는다. `manuscript()` 안에서 `shownClosing(bookClosing, isFinished)`가 있으면 기록 목록 **뒤**에 `BookClosingNote`를 그린다 — 정렬 방향과 무관하고, `처음 남긴 기록이에요` 줄보다도 뒤다. 기록이 0건인 책에서도(빈 안내 아래) 보인다. 고르기 상태(`picking`)에서는 그리지 않는다.
 - 두 page: `fetchBookSentence` 옆에서 `fetchBookClosing(userBook.id)` / `fetchBookClosing(book.id)`를 `Promise.all`로 함께 부르고 `closing`으로 넘긴다. 주석으로 "곁다리 — 읽지 못해도 책은 열린다"를 남긴다.
 
@@ -271,20 +271,20 @@ hasClosing?: boolean;
   - `useMarkAsFinished`의 `onFinish`: `setIsFinished(true); setFinishOpen(false);` 뒤, `bookClosing?.mode === 'own' && bookClosing.closing === null`이면 `setClosingSheet('invite')`(토스트 없음), 아니면 지금처럼 `toast.success('다 읽은 책으로 꽂았어요.')`.
   - `BookActionsMenu`에 `closing={isFinished && bookClosing?.mode === 'own' ? { has: !!bookClosing.closing, onOpen: () => setClosingSheet('edit') } : undefined}`.
   - `ClosingSheet`를 `!isFriend` 묶음에 둔다: `open={closingSheet !== null}`, `invite={closingSheet === 'invite'}`, `initial={bookClosing?.mode === 'own' ? bookClosing.closing : null}`.
-  - `onSaved(next)`: `setBookClosing(next)`, 시트 닫기, 토스트 — 새 글이면 `덮으며 남겼어요.`, 고친 글이면 `덮으며를 고쳤어요.`, `next.closing?.isPrivate`면 `{ description: '나만 보여요' }`. 이어 `router.refresh()`.
-  - `onDeleted(next)`: `setBookClosing(next)`, 시트 닫기, `toast.success('덮으며 남긴 글을 지웠어요.')`, `router.refresh()`.
+  - `onSaved(next)`: `setBookClosing(next)`, 시트 닫기, 토스트 — 새 글이면 `책 후기를 남겼어요.`, 고친 글이면 `책 후기를 고쳤어요.`, `next.closing?.isPrivate`면 `{ description: '나만 보여요' }`. 이어 `router.refresh()`.
+  - `onDeleted(next)`: `setBookClosing(next)`, 시트 닫기, `toast.success('책 후기를 지웠어요.')`, `router.refresh()`.
   - 서버 prop이 다시 와도 방금 저장한 값이 옛 값으로 덮이지 않아야 한다(`sentence`와 같은 방식이면 충분하다).
 - `BookActionsMenu`: `isFinished && closing`일 때 `발췌집 펼치기`·책갈피 줄 다음, `이 책의 문장 고르기` 앞에 줄을 둔다. 아이콘 `PenLine`, 글 `책 후기 쓰기` / `책 후기 고치기`. 누르면 `setMenuOpen(false)` 뒤 `closing.onOpen()`(완독 취소 줄과 같은 방식). `UnfinishBookSheet`에 `hasClosing={closing?.has}`를 넘긴다.
-- `UnfinishBookSheet`: `hasClosing`이면 본문 문단 뒤에 문장 하나를 더한다 — `덮으며 남긴 글은 보관돼요.`
-- 책 지우기 확인 문구(`BookActionsMenu`): 첫 문단을 `이 책과 남긴 문장·생각, 덮으며 남긴 글이 모두 지워져요. 덧붙인 생각, 댓글과 좋아요도 함께 지워져요.`로 바꾼다. 컴포넌트 머리 주석도 맞춘다.
+- `UnfinishBookSheet`: `hasClosing`이면 본문 문단 뒤에 문장 하나를 더한다 — `책 후기는 보관돼요.`
+- 책 지우기 확인 문구(`BookActionsMenu`): 첫 문단을 `이 책과 남긴 문장·생각, 책 후기가 모두 지워져요. 덧붙인 생각, 댓글과 좋아요도 함께 지워져요.`로 바꾼다. 컴포넌트 머리 주석도 맞춘다.
 
 - [ ] **Step 1: 실패하는 테스트**(`ClosingSheet`는 props를 드러내는 mock, `useMarkAsFinished`는 `finish`가 `onFinish`를 바로 부르는 mock):
   - 읽는 중인 책 + `closing: {mode:'own', closing:null}` → 완독하면 시트가 `invite`로 열리고 토스트는 없다.
   - 읽는 중인 책 + own 글 있음(다시 완독) → 시트 없이 토스트 `다 읽은 책으로 꽂았어요.`, 원고 끝에 글이 보인다.
   - `closing={null}`(읽어 오지 못함) → 완독하면 토스트만, 메뉴에 덮으며 줄 없음.
-  - `onSaved`를 부르면 원고 끝에 새 글이 보이고 토스트 `덮으며 남겼어요.`, 나만 보기면 description `나만 보여요`. 고치기에서 부르면 `덮으며를 고쳤어요.`
+  - `onSaved`를 부르면 원고 끝에 새 글이 보이고 토스트 `책 후기를 남겼어요.`, 나만 보기면 description `나만 보여요`. 고치기에서 부르면 `책 후기를 고쳤어요.`
   - `onDeleted` → 구역이 사라지고 토스트.
-  - menu: 완독 + `closing.has=false` → `책 후기 쓰기`, true → `책 후기 고치기`, 읽는 중이거나 `closing` 없음 → 줄 없음. 누르면 `onOpen` 한 번. 완독 취소 시트에 `hasClosing`일 때만 `덮으며 남긴 글은 보관돼요.` 책 지우기 확인에 `덮으며 남긴 글`.
+  - menu: 완독 + `closing.has=false` → `책 후기 쓰기`, true → `책 후기 고치기`, 읽는 중이거나 `closing` 없음 → 줄 없음. 누르면 `onOpen` 한 번. 완독 취소 시트에 `hasClosing`일 때만 `책 후기는 보관돼요.` 책 지우기 확인에 `덮으며 남긴 글`.
 - [ ] **Step 2:** `npx vitest run components/books` → 실패 확인.
 - [ ] **Step 3:** 구현.
 - [ ] **Step 4:** 통과. `npm test` 전체, `npx tsc --noEmit`, `npm run lint`.
@@ -303,7 +303,7 @@ hasClosing?: boolean;
 **Interfaces — Produces:** `ExcerptReaderProps`에 `closing?: BookClosingText | null`(없으면 지금 모양 그대로).
 
 - page: `fetchBookSentence`와 `fetchBookClosing(data.userBookId)`를 `Promise.all`로 부르고, `shownClosing(result, true)`를 `closing`으로 넘긴다(이 화면은 완독한 책만 연다).
-- `ExcerptReader`: 문장 묶음(또는 빈 안내) 뒤, 판권(`border-t border-ink`) 앞에 `<section aria-label="덮으며">`를 간지 한 장(`vellum-slip`, `lg:max-w-[500px]`)으로 놓는다. 위에 라벨 `덮으며`(`font-sans text-[13px] font-semibold tracking-[0.16em] text-ink-sub`, 표제지의 `발췌집` 라벨과 같은 모양), 본문 `whitespace-pre-wrap break-words font-serif text-[17px] leading-[1.7] text-ink`, 아래 오른쪽에 쓴 날(`ExcerptSlip`의 날짜와 같은 모양, `monthDay(closingDate(createdAt), today)`). 글 전체를 보인다(접지 않는다). 문장이 0개인 발췌집에도 놓인다.
+- `ExcerptReader`: 문장 묶음(또는 빈 안내) 뒤, 판권(`border-t border-ink`) 앞에 `<section aria-label="책 후기">`를 간지 한 장(`vellum-slip`, `lg:max-w-[500px]`)으로 놓는다. 위에 라벨 `덮으며`(`font-sans text-[13px] font-semibold tracking-[0.16em] text-ink-sub`, 표제지의 `발췌집` 라벨과 같은 모양), 본문 `whitespace-pre-wrap break-words font-serif text-[17px] leading-[1.7] text-ink`, 아래 오른쪽에 쓴 날(`ExcerptSlip`의 날짜와 같은 모양, `monthDay(closingDate(createdAt), today)`). 글 전체를 보인다(접지 않는다). 문장이 0개인 발췌집에도 놓인다.
 - `ExportExcerptsButton`·`ExcerptBooklet`은 건드리지 않는다.
 
 - [ ] **Step 1: 실패하는 테스트:** `closing`이 있으면 `덮으며` 구역이 문장 묶음 뒤·판권 앞(DOM 순서)에 있고 본문 줄바꿈이 그대로다. 없으면 구역이 없다. `ExportExcerptsButton` mock이 받는 props에 `closing`이 없다.

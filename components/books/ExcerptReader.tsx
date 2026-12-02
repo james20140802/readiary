@@ -134,9 +134,9 @@ export default function ExcerptReader({
             </p>
           )}
           {closing && (
-            <section aria-label="덮으며" className="vellum-slip mt-[30px] lg:max-w-[500px]">
+            <section aria-label="책 후기" className="vellum-slip mt-[30px] lg:max-w-[500px]">
               <div className="font-sans text-[13px] font-semibold tracking-[0.16em] text-ink-sub">
-                덮으며
+                책 후기
               </div>
               <p className="mt-3 whitespace-pre-wrap break-words font-serif text-[17px] leading-[1.7] text-ink">
                 {closing.body}
