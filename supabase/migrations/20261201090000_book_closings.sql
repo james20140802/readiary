@@ -93,8 +93,11 @@ begin
   perform public.assert_account_active();
   if v_user is null then raise exception 'Authentication required'; end if;
 
+  -- 책 행을 잠근다. 글이 아직 없을 때는 잠글 글 행이 없으므로, 두 화면이 같은 순간 처음 남겨도
+  -- 한쪽이 끝난 뒤에 다른 쪽이 아래 비교에 닿아 stale_closing을 받는다.
   select ub.is_finished is true into v_finished
-  from public.user_books ub where ub.id = p_user_book_id and ub.user_id = v_user;
+  from public.user_books ub where ub.id = p_user_book_id and ub.user_id = v_user
+  for update;
   if not found then raise exception 'invalid_book'; end if;
   if not v_finished then raise exception 'not_finished'; end if;
 
@@ -132,8 +135,11 @@ begin
   perform public.assert_account_active();
   if v_user is null then raise exception 'Authentication required'; end if;
 
+  -- 책 행을 잠근다. 글이 아직 없을 때는 잠글 글 행이 없으므로, 두 화면이 같은 순간 처음 남겨도
+  -- 한쪽이 끝난 뒤에 다른 쪽이 아래 비교에 닿아 stale_closing을 받는다.
   select ub.is_finished is true into v_finished
-  from public.user_books ub where ub.id = p_user_book_id and ub.user_id = v_user;
+  from public.user_books ub where ub.id = p_user_book_id and ub.user_id = v_user
+  for update;
   if not found then raise exception 'invalid_book'; end if;
   if not v_finished then raise exception 'not_finished'; end if;
 
