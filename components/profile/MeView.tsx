@@ -16,6 +16,7 @@ import OverlappedMonths from './OverlappedMonths';
 import InviteSheet from './InviteSheet';
 import type { OwnSentences } from '@/lib/monthly-sentence/types';
 import MySentences from '@/components/monthly-sentence/MySentences';
+import DiaryYearList from '@/components/yearly-diary/DiaryYearList';
 import s from './me.module.css';
 import { coverTier } from './coverTier';
 
@@ -49,6 +50,8 @@ export interface MeViewProps {
   settingsHref?: string;
   /** 최근 석 달의 기록 시각 무늬(언제 읽었나) — 없거나 못 읽으면 그 칸을 그리지 않는다 */
   rhythm?: RhythmMonth[] | null;
+  /** 해마다 일기장의 해 목록 — 없거나 못 읽으면 그 줄을 그리지 않는다 */
+  diaryYears?: number[] | null;
 }
 
 const MADE_COUNT = 3;
@@ -344,6 +347,7 @@ export default function MeView(props: MeViewProps) {
     canBookmark,
     settingsHref = '/settings',
     rhythm,
+    diaryYears,
   } = props;
   useTopBar({ title: '나' });
   const [inviting, setInviting] = useState(false);
@@ -422,6 +426,11 @@ export default function MeView(props: MeViewProps) {
           <h2 className={H2}>일기장</h2>
           <p className={clsx(CAP, 'mt-1.5')}>달마다 한 문장</p>
           <MySentences initial={sentences} />
+          <DiaryYearList
+            years={diaryYears ?? null}
+            headingClassName={clsx(H2, 'mt-[34px]')}
+            captionClassName={CAP}
+          />
           {rhythm && (
             <>
               <h2 className={clsx(H2, 'mt-[34px]')}>언제 읽었나</h2>
@@ -497,6 +506,11 @@ export default function MeView(props: MeViewProps) {
             <h2 className={H2_DESK}>일기장</h2>
             <p className={clsx(CAP, 'mt-1.5')}>달마다 한 문장</p>
             <MySentences initial={sentences} />
+            <DiaryYearList
+              years={diaryYears ?? null}
+              headingClassName={clsx(H2_DESK, 'mt-[34px]')}
+              captionClassName={CAP}
+            />
           </div>
           {rhythm && (
             <div className="mt-20 border-t border-hairline pt-14">
