@@ -39,9 +39,12 @@ export function finishedLabel(row: Pick<DiaryFinishedRow, 'finishedOn' | 'month'
   return `${m}월 ${d}일`;
 }
 
-/** 맨 위 숫자 한 줄. */
+/** 맨 위 숫자 한 줄. 0인 쪽은 적지 않는다("책 0권"으로 읽히지 않게). 둘 다 0이면 빈 글이다. */
 export function diarySummary(d: Pick<DiaryYear, 'bookCount' | 'sentenceCount'>): string {
-  return `책 ${d.bookCount}권, 문장 ${d.sentenceCount}개`;
+  const parts: string[] = [];
+  if (d.bookCount > 0) parts.push(`책 ${d.bookCount}권`);
+  if (d.sentenceCount > 0) parts.push(`문장 ${d.sentenceCount}개`);
+  return parts.join(', ');
 }
 
 /** 읽은 책 줄의 제목. today는 KST 'YYYY-MM-DD'다. */

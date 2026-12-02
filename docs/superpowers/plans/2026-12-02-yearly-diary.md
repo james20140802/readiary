@@ -202,7 +202,7 @@ expect(diaryNeighbors([2027, 2024], 2025)).toEqual({ prev: 2024, next: 2027 });
 expect(finishedLabel({ finishedOn: '2026-04-02', month: 4 })).toBe('4월 2일');
 expect(finishedLabel({ finishedOn: null, month: 2 })).toBe('2월');
 expect(diarySummary({ bookCount: 7, sentenceCount: 132 })).toBe('책 7권, 문장 132개');
-expect(diarySummary({ bookCount: 0, sentenceCount: 3 })).toBe('책 0권, 문장 3개');
+expect(diarySummary({ bookCount: 0, sentenceCount: 3 })).toBe('문장 3개'); // 0인 쪽은 적지 않는다(실화면 확인 뒤 고침)
 expect(readingHeading(2026, '2026-12-02')).toBe('읽고 있는 책');
 expect(readingHeading(2025, '2026-12-02')).toBe('이 해에 읽던 책');
 expect(isEmptyDiary({ year: 1999, bookCount: 0, sentenceCount: 0, finished: [], reading: [] })).toBe(true);

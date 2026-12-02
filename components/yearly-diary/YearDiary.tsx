@@ -24,6 +24,7 @@ const LINK_FOCUS =
 export default function YearDiary({ diary, years, today }: Props) {
   const { prev, next } = diaryNeighbors(years, diary.year);
   const empty = isEmptyDiary(diary);
+  const summary = diarySummary(diary);
 
   return (
     <div className="pb-12">
@@ -38,9 +39,9 @@ export default function YearDiary({ diary, years, today }: Props) {
         <h1 data-skeleton className="font-serif text-page-title text-ink">
           {diary.year}
         </h1>
-        {!empty && (
+        {!empty && summary && (
           <p data-skeleton className="mt-1 font-sans text-body text-ink-sub">
-            {diarySummary(diary)}
+            {summary}
           </p>
         )}
       </header>

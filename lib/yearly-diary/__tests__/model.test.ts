@@ -56,7 +56,9 @@ describe('finishedLabel', () => {
 describe('diarySummary', () => {
   it('맨 위 숫자 한 줄을 만든다', () => {
     expect(diarySummary({ bookCount: 7, sentenceCount: 132 })).toBe('책 7권, 문장 132개');
-    expect(diarySummary({ bookCount: 0, sentenceCount: 3 })).toBe('책 0권, 문장 3개');
+    expect(diarySummary({ bookCount: 0, sentenceCount: 3 })).toBe('문장 3개');
+    expect(diarySummary({ bookCount: 2, sentenceCount: 0 })).toBe('책 2권');
+    expect(diarySummary({ bookCount: 0, sentenceCount: 0 })).toBe('');
   });
 });
 
