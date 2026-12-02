@@ -210,7 +210,7 @@ delete from public.notifications where type in ('excerpt_like','excerpt_comment'
 
 **다른 화면이 바꾼 글.** 쓰기와 지우기는 화면이 글을 열 때 본 고친 시각(`updatedAt`, 글이 없었으면 null)을 함께 보낸다. 그사이 다른 탭이나 기기가 글을 쓰거나 고쳤으면 RPC가 `stale_closing`으로 거절하고 아무것도 바꾸지 않는다. 독자에게는 다시 열어 달라는 문구가 보이고, 쓰던 글은 시트에 남는다. 두 RPC는 먼저 책 행을 잠그므로, 글이 없는 책에 두 화면이 같은 순간 처음 남겨도 한쪽만 저장된다(동시 실행은 계약 테스트로 재현하지 못했다).
 
-**적용 순서.** 마이그레이션 `20261201090000_book_closings.sql`을 코드보다 먼저 적용한다. 새 테이블과 함수뿐이라 옛 코드가 돌아가는 동안 적용해도 안전하다.
+**적용 순서.** 마이그레이션 `20261201090000_book_closings.sql`은 2026-12-02에 프로덕션에 먼저 적용했다(Supabase SQL Editor로 실행해 마이그레이션 이력에는 아직 기록되지 않았다). 적용 뒤 카탈로그로 대조했다: 테이블 RLS 켜짐, `authenticated`는 select만, 정책 `book_closings_select_own`, 본문 CHECK, 세 함수의 `security definer`·빈 `search_path`·`anon` 실행 불가, 쓰기 함수의 책 행 잠금. 실제 계정으로 함수를 불러 보지는 않았다. 새 테이블과 함수뿐이라 옛 코드가 돌아가는 동안 적용해도 안전하다.
 
 **코드를 되돌릴 때.** 테이블과 함수는 남겨도 된다. 옛 코드는 읽지 않으므로 글은 어디에도 보이지 않는다.
 
@@ -218,7 +218,6 @@ delete from public.notifications where type in ('excerpt_like','excerpt_comment'
 
 ### 미검증
 
-- 프로덕션 마이그레이션 `20261201090000_book_closings.sql`은 아직 적용하지 않았다.
 - 두 계정(쓰는 사람, 수락된 친구)으로 실제 화면에서 본 확인.
 - 글을 나만 보기로 바꾼 직후 친구 쪽 브라우저·PWA 캐시 동작.
 - iOS 설치형 PWA 실기기에서 덮으며 입력 시트의 키보드 동작.
