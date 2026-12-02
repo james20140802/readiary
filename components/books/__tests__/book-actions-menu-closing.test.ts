@@ -34,11 +34,11 @@ describe('책 메뉴의 덮으며 줄', () => {
   it('완독한 책에서 글이 없으면 쓰기, 있으면 고치기', () => {
     expect(
       rowNames(open({ isFinished: true, closing: { has: false, onOpen: vi.fn() } }))
-    ).toContain('덮으며 쓰기');
+    ).toContain('책 후기 쓰기');
     cleanup();
     const names = rowNames(open({ isFinished: true, closing: { has: true, onOpen: vi.fn() } }));
-    expect(names).toContain('덮으며 고치기');
-    expect(names).not.toContain('덮으며 쓰기');
+    expect(names).toContain('책 후기 고치기');
+    expect(names).not.toContain('책 후기 쓰기');
   });
 
   it('읽는 중이거나 closing이 없으면 줄이 없다', () => {
@@ -62,7 +62,7 @@ describe('책 메뉴의 덮으며 줄', () => {
     expect(names.slice(0, 4)).toEqual([
       '발췌집 펼치기',
       '책갈피',
-      '덮으며 쓰기',
+      '책 후기 쓰기',
       '이 책의 문장 고르기',
     ]);
   });
@@ -71,7 +71,7 @@ describe('책 메뉴의 덮으며 줄', () => {
     const onOpen = vi.fn();
     const dialog = open({ isFinished: true, closing: { has: false, onOpen } });
     fireEvent.click(
-      Array.from(dialog.querySelectorAll('button')).find((b) => b.textContent === '덮으며 쓰기')!
+      Array.from(dialog.querySelectorAll('button')).find((b) => b.textContent === '책 후기 쓰기')!
     );
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(onOpen).toHaveBeenCalledTimes(1);

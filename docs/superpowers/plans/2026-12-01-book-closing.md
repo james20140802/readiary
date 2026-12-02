@@ -259,7 +259,7 @@ closing?: BookClosing | null;
 
 ```ts
 // BookActionsMenu props에 추가
-/** 넘기면 다 읽은 책 메뉴에 '덮으며 쓰기'(has면 '덮으며 고치기')가 생긴다. 누르면 메뉴를 닫고 부른다 */
+/** 넘기면 다 읽은 책 메뉴에 '책 후기 쓰기'(has면 '책 후기 고치기')가 생긴다. 누르면 메뉴를 닫고 부른다 */
 closing?: { has: boolean; onOpen: () => void };
 
 // UnfinishBookSheet props에 추가
@@ -274,7 +274,7 @@ hasClosing?: boolean;
   - `onSaved(next)`: `setBookClosing(next)`, 시트 닫기, 토스트 — 새 글이면 `덮으며 남겼어요.`, 고친 글이면 `덮으며를 고쳤어요.`, `next.closing?.isPrivate`면 `{ description: '나만 보여요' }`. 이어 `router.refresh()`.
   - `onDeleted(next)`: `setBookClosing(next)`, 시트 닫기, `toast.success('덮으며 남긴 글을 지웠어요.')`, `router.refresh()`.
   - 서버 prop이 다시 와도 방금 저장한 값이 옛 값으로 덮이지 않아야 한다(`sentence`와 같은 방식이면 충분하다).
-- `BookActionsMenu`: `isFinished && closing`일 때 `발췌집 펼치기`·책갈피 줄 다음, `이 책의 문장 고르기` 앞에 줄을 둔다. 아이콘 `PenLine`, 글 `덮으며 쓰기` / `덮으며 고치기`. 누르면 `setMenuOpen(false)` 뒤 `closing.onOpen()`(완독 취소 줄과 같은 방식). `UnfinishBookSheet`에 `hasClosing={closing?.has}`를 넘긴다.
+- `BookActionsMenu`: `isFinished && closing`일 때 `발췌집 펼치기`·책갈피 줄 다음, `이 책의 문장 고르기` 앞에 줄을 둔다. 아이콘 `PenLine`, 글 `책 후기 쓰기` / `책 후기 고치기`. 누르면 `setMenuOpen(false)` 뒤 `closing.onOpen()`(완독 취소 줄과 같은 방식). `UnfinishBookSheet`에 `hasClosing={closing?.has}`를 넘긴다.
 - `UnfinishBookSheet`: `hasClosing`이면 본문 문단 뒤에 문장 하나를 더한다 — `덮으며 남긴 글은 보관돼요.`
 - 책 지우기 확인 문구(`BookActionsMenu`): 첫 문단을 `이 책과 남긴 문장·생각, 덮으며 남긴 글이 모두 지워져요. 덧붙인 생각, 댓글과 좋아요도 함께 지워져요.`로 바꾼다. 컴포넌트 머리 주석도 맞춘다.
 
@@ -284,7 +284,7 @@ hasClosing?: boolean;
   - `closing={null}`(읽어 오지 못함) → 완독하면 토스트만, 메뉴에 덮으며 줄 없음.
   - `onSaved`를 부르면 원고 끝에 새 글이 보이고 토스트 `덮으며 남겼어요.`, 나만 보기면 description `나만 보여요`. 고치기에서 부르면 `덮으며를 고쳤어요.`
   - `onDeleted` → 구역이 사라지고 토스트.
-  - menu: 완독 + `closing.has=false` → `덮으며 쓰기`, true → `덮으며 고치기`, 읽는 중이거나 `closing` 없음 → 줄 없음. 누르면 `onOpen` 한 번. 완독 취소 시트에 `hasClosing`일 때만 `덮으며 남긴 글은 보관돼요.` 책 지우기 확인에 `덮으며 남긴 글`.
+  - menu: 완독 + `closing.has=false` → `책 후기 쓰기`, true → `책 후기 고치기`, 읽는 중이거나 `closing` 없음 → 줄 없음. 누르면 `onOpen` 한 번. 완독 취소 시트에 `hasClosing`일 때만 `덮으며 남긴 글은 보관돼요.` 책 지우기 확인에 `덮으며 남긴 글`.
 - [ ] **Step 2:** `npx vitest run components/books` → 실패 확인.
 - [ ] **Step 3:** 구현.
 - [ ] **Step 4:** 통과. `npm test` 전체, `npx tsc --noEmit`, `npm run lint`.
@@ -334,7 +334,7 @@ hasClosing?: boolean;
 - [ ] **Step 1: 전체 검사** — `npm test`, `npm run test:db`, `npx tsc --noEmit`, `npm run lint`. `npm run build`는 환경값이 없으면 실패한다 — 값을 만들지 말고 미검증으로 적는다(Vercel 미리보기 배포가 대신한다).
 - [ ] **Step 2: 브라우저 확인**(로컬 Playwright, Supabase 응답을 가로채는 기존 방식 또는 테스트 견본 화면). 모바일 폭(390)과 데스크톱, 라이트·다크, 키보드로:
   - 완독 → 권유 시트 → `다음에` / 글 쓰고 `남기기` → 원고 끝에 보임.
-  - 책 메뉴 `덮으며 고치기` → 나만 보기 켜기 → `고쳐 남기기`. `지우기` 확인.
+  - 책 메뉴 `책 후기 고치기` → 나만 보기 켜기 → `고쳐 남기기`. `지우기` 확인.
   - 쓰던 글이 있을 때 Esc → 확인. Tab 순서, 열릴 때·닫힐 때 초점.
   - 긴 글(수천 자)과 줄바꿈이 원고 끝·발췌집에서 넘치지 않는지.
   - 완독 취소 시트의 보관 문구, 취소 뒤 원고 끝에서 사라짐.

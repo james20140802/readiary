@@ -52,7 +52,7 @@ export default function BookActionsMenu({
   bookmark?: { userId?: string; picked: boolean; onChange: (picked: boolean) => void };
   /** 넘기면 메뉴에 '이 책의 문장 고르기'가 생긴다. 누르면 메뉴를 닫고 부른다 */
   onPickSentence?: () => void;
-  /** 넘기면 다 읽은 책 메뉴에 '덮으며 쓰기'(has면 '덮으며 고치기')가 생긴다. 누르면 메뉴를 닫고 부른다 */
+  /** 넘기면 다 읽은 책 메뉴에 '책 후기 쓰기'(has면 '책 후기 고치기')가 생긴다. 누르면 메뉴를 닫고 부른다 */
   closing?: { has: boolean; onOpen: () => void };
   triggerClassName?: string;
 }) {
@@ -141,7 +141,7 @@ export default function BookActionsMenu({
               }}
             >
               <PenLine size={20} strokeWidth={1.75} className="text-ink-sub" aria-hidden />
-              {closing.has ? '덮으며 고치기' : '덮으며 쓰기'}
+              {closing.has ? '책 후기 고치기' : '책 후기 쓰기'}
             </button>
           )}
           {onPickSentence && (
