@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
+import clsx from 'clsx';
 import {
   REDUCED_MS,
   FLIP_MS,
@@ -27,6 +28,8 @@ export interface PileHeaderProps {
   next: () => void;
   canNext: boolean;
   nextLabel: string;
+  /** 지금 맨 위 장의 items 안 자리(0부터) */
+  topIndex: number;
 }
 
 interface PileProps<T> {
@@ -44,6 +47,8 @@ interface PileProps<T> {
   slipInset?: number;
   /** true면 묶음 높이를 맨 위 장에 맞추고 아래 장들은 그 크기로 잘라 깐다. 기본은 가장 긴 장에 맞춘다 */
   sizeToTop?: boolean;
+  /** 장의 재질 클래스. 기본은 간지(vellum-slip). 특정 장만 다른 종이로 깔 때 쓴다 */
+  getMaterial?: (item: T) => string;
   className?: string;
 }
 
@@ -66,6 +71,7 @@ export default function Pile<T>({
   renderHeader,
   slipInset = 52,
   sizeToTop = false,
+  getMaterial,
   className,
 }: PileProps<T>) {
   const keys = items.map(getKey);
@@ -315,7 +321,7 @@ export default function Pile<T>({
 
   const header = renderHeader ? (
     // eslint-disable-next-line react-hooks/refs -- next는 ref를 이벤트 안에서만 읽는다
-    renderHeader({ position, next, canNext, nextLabel })
+    renderHeader({ position, next, canNext, nextLabel, topIndex })
   ) : (
     <div className="mb-2 flex items-center justify-between">
       <span className="font-mono text-fine text-ink-sub" aria-live="polite">
@@ -354,11 +360,11 @@ export default function Pile<T>({
                 if (node) els.current.set(key, node);
                 else els.current.delete(key);
               }}
-              className={
-                sizeToTop && !p.top
-                  ? 'vellum-slip pile-slip pile-slip-under'
-                  : 'vellum-slip pile-slip'
-              }
+              className={clsx(
+                getMaterial?.(item) ?? 'vellum-slip',
+                'pile-slip',
+                sizeToTop && !p.top && 'pile-slip-under'
+              )}
               style={{
                 transform: slipTransform(p),
                 zIndex: p.z,

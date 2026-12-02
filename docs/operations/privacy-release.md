@@ -196,6 +196,32 @@ delete from public.notifications where type in ('excerpt_like','excerpt_comment'
 - iOS 설치형 PWA 실기기 확인.
 - 기록을 나만 보기로 바꾼 직후 친구 화면의 브라우저·PWA 캐시 동작.
 
+## 덮으며 (2026-12-01, 코드 머지 전)
+
+설계는 [책의 문장·덮으며·해마다 일기장 설계](../superpowers/specs/2026-11-29-book-sentence-closing-yearly-design.md)의 덮으며 부분이다. 완독한 책 한 권마다 글 한 편(1~10,000자)을 남긴다. 책 상세 원고 흐름의 맨 위와 책별 발췌집 묶음의 첫 장에 놓인다. 기본은 친구에게 보이고, 글마다 나만 보기로 바꿀 수 있다.
+
+**친구에게 새로 보이는 것.** 글이 공개이고, 책이 완독이고, 둘이 수락된 친구이고, 주인이 활성 계정일 때 그 글의 본문과 쓴 날(`body`, `createdAt`). 앞의 둘은 `get_book_closing`이, 뒤의 둘은 친구 판정 `is_friend_with`가 함께 본다. 탈퇴 유예 중인 주인의 글은 친구에게 `mode: "none"`이다. 이 가운데 하나라도 맞지 않으면 친구 응답은 글 없는 책과 같다.
+
+**친구에게 보이지 않는 것.** 나만 보기 글의 본문, 나만 보기 글이 있다는 사실, 공개 범위(`isPrivate`)와 고친 날(`updatedAt`). 나만 보기 글이 있는 책과 글이 없는 책, 완독을 취소한 책의 친구 응답은 글자 하나까지 같다(`mode: "friend"`, `closing: null`). 친구가 아닌 사람이나 없는 책에는 `mode: "none"`만 돌려준다.
+
+**응답이 저장되지 않는 것.** 덮으며 API(`app/api/book-closings/`)의 응답은 `Cache-Control: private, no-store, max-age=0`(`sentenceHeaders`)으로 내려가, 브라우저와 공유 캐시에 남지 않는다.
+
+**접근 경로.** `book_closings`는 본인 `select`만 열려 있고 쓰기 권한이 없다. 읽기·쓰기·지우기는 `get_book_closing`·`save_book_closing`·`delete_book_closing` RPC로만 하며 안에서 `auth.uid()`, 친구 관계, 완독 여부, 공개 범위를 확인한다. 쓰기와 지우기는 계정 상태 확인으로 시작한다. 본인은 완독을 취소한 뒤에도 글을 읽지만 쓰고 고치고 지우지는 못한다.
+
+**다른 화면이 바꾼 글.** 쓰기와 지우기는 화면이 글을 열 때 본 고친 시각(`updatedAt`, 글이 없었으면 null)을 함께 보낸다. 그사이 다른 탭이나 기기가 글을 쓰거나 고쳤으면 RPC가 `stale_closing`으로 거절하고 아무것도 바꾸지 않는다. 독자에게는 다시 열어 달라는 문구가 보이고, 쓰던 글은 시트에 남는다. 두 RPC는 먼저 책 행을 잠그므로, 글이 없는 책에 두 화면이 같은 순간 처음 남겨도 한쪽만 저장된다(동시 실행은 계약 테스트로 재현하지 못했다).
+
+**적용 순서.** 마이그레이션 `20261201090000_book_closings.sql`은 2026-12-02에 프로덕션에 먼저 적용했다(Supabase SQL Editor로 실행했고, 이력 버전은 `20261202063402`다). 적용 뒤 카탈로그로 대조했다: 테이블 RLS 켜짐, `authenticated`는 select만, 정책 `book_closings_select_own`, 본문 CHECK, 세 함수의 `security definer`·빈 `search_path`·`anon` 실행 불가, 쓰기 함수의 책 행 잠금. 실제 계정으로 함수를 불러 보지는 않았다. 새 테이블과 함수뿐이라 옛 코드가 돌아가는 동안 적용해도 안전하다.
+
+**코드를 되돌릴 때.** 테이블과 함수는 남겨도 된다. 옛 코드는 읽지 않으므로 글은 어디에도 보이지 않는다.
+
+**확인한 것(코드).** `supabase/tests/book_closings_contract.sql`을 `supabase/tests/run-book-closings-contract.mjs`로 돌리도록 만들었다. 메모리 안의 격리된 DB 계약 테스트로 확인했다(`npm run test:db` 23/23, 이 러너 단독 실행도 통과). 탈퇴 유예 계정의 열람·쓰기·지우기 차단 경우도 이 테스트에 있다. 프로덕션 DB에서 확인한 것은 아니다.
+
+### 미검증
+
+- 두 계정(쓰는 사람, 수락된 친구)으로 실제 화면에서 본 확인.
+- 글을 나만 보기로 바꾼 직후 친구 쪽 브라우저·PWA 캐시 동작.
+- iOS 설치형 PWA 실기기에서 덮으며 입력 시트의 키보드 동작.
+
 ## 문장 토론 알림 (2026-11-20, DB 적용 완료 · 코드 머지 전)
 
 알림은 수신자만 읽는다는 기존 규칙에 조건을 하나 더했다. 문장 토론 알림(`debate_answer`·`debate_reply`·`debate_move`·`debate_summary`)은 **받은 사람이 지금 그 토론과 답을 볼 수 있을 때만** 보인다(`20261120100000_debate_notifications.sql`의 restrictive 정책 `notifications_hide_unviewable_debate`). 판단은 토론 화면과 같은 `can_view_debate`·`debate_can_see_answer`가 한다.

@@ -12,6 +12,7 @@ module.exports = {
         paper: 'rgb(var(--paper) / <alpha-value>)',
         margin: 'rgb(var(--margin) / <alpha-value>)',
         sheet: 'rgb(var(--sheet) / <alpha-value>)',
+        memo: 'rgb(var(--memo) / <alpha-value>)',
         scrim: 'rgb(var(--scrim) / <alpha-value>)',
         'on-scrim': 'rgb(var(--on-scrim) / <alpha-value>)',
         flag: {

@@ -33,6 +33,7 @@
      플래그 부품(이번 범위 밖)이 입힌다. */
   --margin: 142 169 221; /* #8EA9DD 여백선 */
   --sheet: 251 250 246; /* #FBFAF6 시트 */
+  --memo: 251 241 213; /* #FBF1D5 메모지 — 발췌집 묶음 첫 장인 내 책 후기 한 장만 쓰는 불투명 종이 */
   --scrim: 20 14 8; /* 시트 뒤 배경막 — 라이트·다크 같은 값 */
   --on-scrim: 253 251 247; /* 배경막 위 글자·아이콘 — 라이트·다크 같은 값(ink-invert는 다크에서 어두워진다) */
   --sheet-alpha: 0.62; /* 시트 불투명도 */
@@ -69,6 +70,7 @@
     --success: 127 174 143;
     --margin: 79 102 148; /* #4F6694 */
     --sheet: 38 35 31; /* #26231F */
+    --memo: 104 91 58; /* #685B3A 어두운 종이 위에서 색종이로 읽히는 밝기 */
     --sheet-alpha: 0.74;
   }
   html {
@@ -161,7 +163,18 @@
     0 10px 22px -18px rgb(60 45 25 / 0.32);
 }
 
+/* 메모지 한 장 — 비치지 않는 불투명 종이. 간지 묶음 안에서 아래 장을 온전히 덮는다. 결·흐림 없이 얇은 접촉선만 */
+.memo-slip {
+  padding: 16px 18px 18px;
+  border-radius: 2px;
+  background-color: rgb(var(--memo));
+  box-shadow: 0 1px 1px rgb(60 45 25 / 0.05);
+}
+
 @media (prefers-color-scheme: dark) {
+  .memo-slip {
+    box-shadow: 0 1px 1px rgb(0 0 0 / 0.3);
+  }
   .vellum {
     -webkit-backdrop-filter: blur(3px) saturate(0.7);
     backdrop-filter: blur(3px) saturate(0.7);

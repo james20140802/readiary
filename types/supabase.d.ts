@@ -216,6 +216,48 @@ export type Database = {
           },
         ];
       };
+      book_closings: {
+        Row: {
+          user_book_id: string;
+          user_id: string;
+          body: string;
+          is_private: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          user_book_id: string;
+          user_id: string;
+          body: string;
+          is_private?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          user_book_id?: string;
+          user_id?: string;
+          body?: string;
+          is_private?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'book_closings_user_book_id_fkey';
+            columns: ['user_book_id'];
+            isOneToOne: true;
+            referencedRelation: 'user_books';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'book_closings_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       monthly_sentence_picks: {
         Row: { user_id: string; month: string; entry_id: string; created_at: string };
         Insert: { user_id: string; month: string; entry_id: string; created_at?: string };
@@ -804,6 +846,20 @@ export type Database = {
       get_book_sentence: { Args: { p_user_book_id: string }; Returns: Json };
       set_book_sentence: {
         Args: { p_user_book_id: string; p_entry_id: string | null };
+        Returns: Json;
+      };
+      get_book_closing: { Args: { p_user_book_id: string }; Returns: Json };
+      save_book_closing: {
+        Args: {
+          p_user_book_id: string;
+          p_body: string;
+          p_is_private: boolean;
+          p_known_updated_at: string | null;
+        };
+        Returns: Json;
+      };
+      delete_book_closing: {
+        Args: { p_user_book_id: string; p_known_updated_at: string | null };
         Returns: Json;
       };
       begin_photo_text_read: { Args: { p_version: number }; Returns: string };

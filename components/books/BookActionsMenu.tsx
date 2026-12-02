@@ -2,7 +2,16 @@
 
 import Link from 'next/link';
 import { useRef, useState } from 'react';
-import { BookMarked, BookOpen, Ellipsis, FileText, RotateCcw, Search, Trash2 } from 'lucide-react';
+import {
+  BookMarked,
+  BookOpen,
+  Ellipsis,
+  FileText,
+  PenLine,
+  RotateCcw,
+  Search,
+  Trash2,
+} from 'lucide-react';
 import clsx from 'clsx';
 import ExportRecordsSheet from '@/components/export/ExportRecordsSheet';
 import Sheet from '@/components/ui/Sheet';
@@ -17,7 +26,7 @@ const ROW =
 
 /**
  * 책 메뉴 — 시안 book-layer.html `#bmenu`. 상단 바(모바일)나 옆 칸(데스크톱)의 "더 보기"로 여는 바텀 시트.
- * 책 지우기는 한 번 더 묻는다(덧붙인 생각·댓글·좋아요·공유 링크까지 함께 사라지고 되돌릴 수 없다).
+ * 책 지우기는 한 번 더 묻는다(덮으며 남긴 글·덧붙인 생각·댓글·좋아요·공유 링크까지 함께 사라지고 되돌릴 수 없다).
  * 다 읽은 책의 완독 취소도 드물게 쓰는 되돌리기라 여기 둔다(onUnfinish를 넘길 때).
  */
 export default function BookActionsMenu({
@@ -29,6 +38,7 @@ export default function BookActionsMenu({
   unfinishAction,
   bookmark,
   onPickSentence,
+  closing,
   triggerClassName,
 }: {
   userBookId: string;
@@ -42,6 +52,8 @@ export default function BookActionsMenu({
   bookmark?: { userId?: string; picked: boolean; onChange: (picked: boolean) => void };
   /** 넘기면 메뉴에 '이 책의 문장 고르기'가 생긴다. 누르면 메뉴를 닫고 부른다 */
   onPickSentence?: () => void;
+  /** 넘기면 다 읽은 책 메뉴에 '책 후기 쓰기'(has면 '책 후기 고치기')가 생긴다. 누르면 메뉴를 닫고 부른다 */
+  closing?: { has: boolean; onOpen: () => void };
   triggerClassName?: string;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -119,6 +131,19 @@ export default function BookActionsMenu({
               className={ROW}
             />
           )}
+          {isFinished && closing && (
+            <button
+              type="button"
+              className={ROW}
+              onClick={() => {
+                setMenuOpen(false);
+                closing.onOpen();
+              }}
+            >
+              <PenLine size={20} strokeWidth={1.75} className="text-ink-sub" aria-hidden />
+              {closing.has ? '책 후기 고치기' : '책 후기 쓰기'}
+            </button>
+          )}
           {onPickSentence && (
             <button
               type="button"
@@ -186,6 +211,7 @@ export default function BookActionsMenu({
           onClose={() => setUnfinishOpen(false)}
           action={unfinishAction}
           userBookId={userBookId}
+          hasClosing={closing?.has}
           onUnfinish={onUnfinish}
         />
       )}
@@ -193,7 +219,10 @@ export default function BookActionsMenu({
       <Sheet open={confirmOpen} onClose={closeConfirm} title="이 책과 기록을 지울까요?">
         <p className="break-words font-serif text-[18px] font-semibold text-ink">{title}</p>
         <div className="mt-3 space-y-2 font-serif text-[17px] leading-[1.65] text-ink-sub">
-          <p>이 책과 남긴 문장·생각이 모두 지워져요. 덧붙인 생각, 댓글과 좋아요도 함께 지워져요.</p>
+          <p>
+            이 책과 남긴 문장·생각, 책 후기가 모두 지워져요. 덧붙인 생각, 댓글과 좋아요도 함께
+            지워져요.
+          </p>
           <p>공유 링크로도 볼 수 없게 되고, 지운 기록은 되돌릴 수 없어요.</p>
         </div>
         {error && (
