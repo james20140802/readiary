@@ -28,7 +28,7 @@ interface ExcerptReaderProps {
   bookId?: string;
   /** 이 책의 문장 — 표제지에 놓는다. 없으면 표제지는 그대로 */
   coverQuote?: string | null;
-  /** 덮으며 — 문장 묶음 뒤, 판권 앞에 한 장으로 놓는다. 없으면 지금 모양 그대로. isPrivate는 내 글이 나만 보기일 때 */
+  /** 책 후기 — 문장 묶음의 마지막 장(메모지)으로 놓는다. 없으면 지금 모양 그대로. isPrivate는 내 글이 나만 보기일 때 */
   closing?: (BookClosingText & { isPrivate?: boolean }) | null;
   /** 견본에서 날짜를 고정할 때 */
   today?: string;
@@ -127,29 +127,20 @@ export default function ExcerptReader({
 
         <div>
           {has ? (
-            <ExcerptPile quotes={quotes} today={today} />
+            <ExcerptPile quotes={quotes} closing={closing} today={today} />
           ) : (
-            <p className="mt-8 font-serif text-note text-ink-sub">
-              옮겨 적은 문장이 없어요. 남긴 생각은 책 한 권에서 다시 볼 수 있어요.
-            </p>
-          )}
-          {closing && (
-            <section aria-label="책 후기" className="vellum-slip mt-[30px] lg:max-w-[500px]">
-              <div className="font-sans text-[13px] font-semibold tracking-[0.16em] text-ink-sub">
-                책 후기
-              </div>
-              <p className="mt-3 whitespace-pre-wrap break-words font-serif text-[17px] leading-[1.7] text-ink">
-                {closing.body}
+            <>
+              <p className="mt-8 font-serif text-note text-ink-sub">
+                옮겨 적은 문장이 없어요. 남긴 생각은 책 한 권에서 다시 볼 수 있어요.
               </p>
-              <div className="flex items-baseline justify-end gap-x-3 pt-3.5 font-mono text-[13px] font-medium text-ink-faint">
-                {closing.isPrivate && (
-                  <span className="font-sans text-[13px] font-medium">나만 보기</span>
-                )}
-                <time dateTime={closingDate(closing.createdAt)}>
-                  {monthDay(closingDate(closing.createdAt), today)}
-                </time>
-              </div>
-            </section>
+              {closing && (
+                <section aria-label="책 후기" className="memo-slip mt-[30px] lg:max-w-[500px]">
+                  <div className={SLIP_FLOW}>
+                    <ClosingSlipBody closing={closing} today={today} />
+                  </div>
+                </section>
+              )}
+            </>
           )}
           {/* 판권 */}
           <div className="mt-[30px] border-t border-ink pt-5 font-sans text-[14px] font-medium leading-[1.9] text-ink-sub">
@@ -228,7 +219,50 @@ function ExcerptSlip({ quote, today }: { quote: Quote; today: string }) {
 const SLIP_BOX =
   '-mx-[18px] -mb-[18px] -mt-4 flex aspect-[4/5] flex-col px-6 pb-5 pt-[26px] lg:aspect-auto lg:min-h-[440px]';
 
-function ExcerptPile({ quotes, today }: { quotes: Quote[]; today: string }) {
+type Closing = NonNullable<ExcerptReaderProps['closing']>;
+
+/** 책 후기 한 장 — 메모지(.memo-slip) 위. 문장 장처럼 아래에 쓴 날(나만 보기면 그 앞에 표시) */
+function ClosingSlipBody({ closing, today }: { closing: Closing; today: string }) {
+  return (
+    <>
+      <div className="font-sans text-[13px] font-semibold tracking-[0.16em] text-ink-sub">
+        책 후기
+      </div>
+      <LineClamp
+        lines={10}
+        className="mt-3 shrink-0 whitespace-pre-wrap break-words font-serif text-[17px] leading-[1.7] text-ink"
+      >
+        {closing.body}
+      </LineClamp>
+      <div className="mt-auto flex items-baseline justify-end gap-x-3 pt-3.5 font-mono text-[13px] font-medium text-ink-sub">
+        {closing.isPrivate && <span className="font-sans text-[13px] font-medium">나만 보기</span>}
+        <time dateTime={closingDate(closing.createdAt)}>
+          {monthDay(closingDate(closing.createdAt), today)}
+        </time>
+      </div>
+    </>
+  );
+}
+
+const CLOSING_KEY = '__closing__';
+// 접힌 간지(.vellum-slip·.memo-slip)의 안쪽 여백을 시안 .xc 여백으로 바꾼 상자 — 비율은 주지 않는다
+const SLIP_FLOW = '-mx-[18px] -mb-[18px] -mt-4 flex flex-col px-6 pb-5 pt-[26px]';
+
+type PileItem = { kind: 'quote'; quote: Quote } | { kind: 'closing'; closing: Closing };
+
+function ExcerptPile({
+  quotes,
+  closing,
+  today,
+}: {
+  quotes: Quote[];
+  closing?: Closing | null;
+  today: string;
+}) {
+  const items: PileItem[] = [
+    ...quotes.map((quote): PileItem => ({ kind: 'quote', quote })),
+    ...(closing ? [{ kind: 'closing', closing } as PileItem] : []),
+  ];
   const [flat, setFlat] = useState(false);
   // 펼치고 묶을 때 버튼이 새로 그려지므로 키보드 초점을 다시 그 버튼에 둔다
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -258,28 +292,42 @@ function ExcerptPile({ quotes, today }: { quotes: Quote[]; today: string }) {
     return (
       <div className="lg:max-w-[500px]">
         <div className="mt-2 flex items-center justify-end gap-3.5">{toggle}</div>
-        <ol aria-label="옮겨 적은 문장" className="mt-2 flex flex-col gap-3.5">
-          {quotes.map((q) => (
-            <li key={q.id} className="vellum-slip">
-              <div className="-mx-[18px] -mb-[18px] -mt-4 flex flex-col px-6 pb-5 pt-[26px]">
-                <ExcerptSlip quote={q} today={today} />
-              </div>
-            </li>
-          ))}
+        <ol
+          aria-label={closing ? '옮겨 적은 문장과 책 후기' : '옮겨 적은 문장'}
+          className="mt-2 flex flex-col gap-3.5"
+        >
+          {items.map((it) =>
+            it.kind === 'quote' ? (
+              <li key={it.quote.id} className="vellum-slip">
+                <div className={SLIP_FLOW}>
+                  <ExcerptSlip quote={it.quote} today={today} />
+                </div>
+              </li>
+            ) : (
+              <li key={CLOSING_KEY} className="memo-slip">
+                <div className={SLIP_FLOW}>
+                  <ClosingSlipBody closing={it.closing} today={today} />
+                </div>
+              </li>
+            )
+          )}
         </ol>
       </div>
     );
 
   return (
     <Pile
-      items={quotes}
-      getKey={(q) => q.id}
-      label="옮겨 적은 문장 묶음. 맨 위 간지를 옆으로 밀면 다음 문장이 나와요"
+      items={items}
+      getKey={(it) => (it.kind === 'quote' ? it.quote.id : CLOSING_KEY)}
+      getMaterial={(it) => (it.kind === 'closing' ? 'memo-slip' : 'vellum-slip')}
+      label={`옮겨 적은 문장 묶음. 맨 위 간지를 옆으로 밀면 다음 문장이 나와요${
+        closing ? '. 마지막 장은 책 후기예요' : ''
+      }`}
       nextLabel="다음 장"
       slipInset={50}
       sizeToTop
       className="lg:max-w-[500px]"
-      renderHeader={({ position, next, canNext, nextLabel }) => (
+      renderHeader={({ position, next, canNext, nextLabel, topIndex }) => (
         <div className="mb-2 mt-2 flex items-center justify-between gap-2">
           <span
             data-skeleton
@@ -287,6 +335,7 @@ function ExcerptPile({ quotes, today }: { quotes: Quote[]; today: string }) {
             className="font-mono text-[13px] font-medium text-ink-sub"
           >
             {position}
+            {items[topIndex]?.kind === 'closing' && ' · 책 후기'}
           </span>
           <span className="flex gap-3.5">
             {toggle}
@@ -298,10 +347,14 @@ function ExcerptPile({ quotes, today }: { quotes: Quote[]; today: string }) {
           </span>
         </div>
       )}
-      renderSlip={(q, { isTop }) => (
+      renderSlip={(it, { isTop }) => (
         <div className={SLIP_BOX}>
           {/* 펼쳐 읽은 장을 넘기면 다시 접어 묶음이 원래 높이로 돌아오게 한다 */}
-          <ExcerptSlip key={isTop ? 'top' : 'under'} quote={q} today={today} />
+          {it.kind === 'quote' ? (
+            <ExcerptSlip key={isTop ? 'top' : 'under'} quote={it.quote} today={today} />
+          ) : (
+            <ClosingSlipBody key={isTop ? 'top' : 'under'} closing={it.closing} today={today} />
+          )}
         </div>
       )}
     />

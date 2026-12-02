@@ -105,6 +105,25 @@ describe('Pile', () => {
     expect(screen.getByRole('group').classList.contains('relative')).toBe(true);
   });
 
+  it('getMaterial로 특정 장만 다른 종이를 쓰고, 기본은 간지다', () => {
+    render(
+      React.createElement(Pile<string>, {
+        items,
+        getKey: (s) => s,
+        label: '발췌집',
+        renderSlip: (s) => s,
+        getMaterial: (s) => (s === '마' ? 'memo-slip' : 'vellum-slip'),
+      })
+    );
+    expect(screen.getByText('마').closest('.pile-slip')!.className).toContain('memo-slip');
+    expect(screen.getByText('마').closest('.pile-slip')!.className).not.toContain('vellum-slip');
+    expect(screen.getByText('가').closest('.pile-slip')!.className).toContain('vellum-slip');
+    cleanup();
+    renderPile();
+    expect(document.querySelector('.memo-slip')).toBeNull();
+    expect(document.querySelectorAll('.vellum-slip').length).toBe(5);
+  });
+
   it('기본 묶음은 가장 높은 장에 맞추므로 아래 장을 자르지 않는다', () => {
     renderPile();
     expect(document.querySelector('.pile-slip-under')).toBeNull();

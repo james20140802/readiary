@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createElement as h } from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import ExcerptReader from '../ExcerptReader';
 import { stubBrowser } from '../../monthly-excerpt/__tests__/fixtures';
@@ -24,56 +24,118 @@ afterEach(cleanup);
 const base = {
   bookTitle: '아무튼, 메모',
   author: '김지은',
-  quotes: [{ id: 'q1', date: '2026-03-14', quote: '쌓이는 문장' }],
-  entryDates: ['2026-03-14'],
+  quotes: [
+    { id: 'q1', date: '2026-03-14', quote: '쌓이는 문장' },
+    { id: 'q2', date: '2026-03-15', quote: '두 번째 문장' },
+  ],
+  entryDates: ['2026-03-14', '2026-03-15'],
   today: '2026-12-01',
 };
 const closing = { body: '첫 줄\n둘째 줄', createdAt: '2026-03-20T03:00:00.000Z' };
 
-const section = (c: HTMLElement) => c.querySelector('section[aria-label="책 후기"]') as HTMLElement;
 const colophon = (c: HTMLElement) => c.querySelector('.border-t.border-ink') as HTMLElement;
+const slips = (c: HTMLElement) => Array.from(c.querySelectorAll<HTMLElement>('.pile-slip'));
+const memo = (c: HTMLElement) => Array.from(c.querySelectorAll<HTMLElement>('.memo-slip'));
+const position = (c: HTMLElement) => c.querySelector('[aria-live="polite"]')?.textContent;
 
-describe('발췌집의 덮으며', () => {
-  it('문장 묶음 뒤, 판권 앞에 놓이고 본문 줄바꿈이 그대로다', () => {
+describe('발췌집의 책 후기', () => {
+  it('따로 떨어진 구역 없이 묶음의 마지막 장이고 간지가 아닌 메모지 재질이다', () => {
     const { container } = render(h(ExcerptReader, { ...base, closing }));
-    const sec = section(container);
-    expect(sec).toBeTruthy();
+    const all = slips(container);
+    expect(all.length).toBe(3);
+    const last = all[all.length - 1];
+    expect(last.className).toContain('memo-slip');
+    expect(last.className).not.toContain('vellum-slip');
+    expect(all.slice(0, -1).every((s) => s.className.includes('vellum-slip'))).toBe(true);
+    expect(memo(container)).toEqual([last]);
+    expect(last.textContent).toContain('책 후기');
+    expect(last.textContent).toContain('3월 20일');
+    // 묶음 바깥의 별도 구역은 없다
+    expect(container.querySelector('section[aria-label="책 후기"]')).toBeNull();
+    // 판권은 묶음 뒤
     const pile = container.querySelector('[aria-label^="옮겨 적은 문장 묶음"]') as HTMLElement;
-    expect(pile.compareDocumentPosition(sec) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(pile.contains(last)).toBe(true);
     expect(
-      sec.compareDocumentPosition(colophon(container)) & Node.DOCUMENT_POSITION_FOLLOWING
+      pile.compareDocumentPosition(colophon(container)) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
+  });
+
+  it('묶음의 이름표가 마지막 장이 후기라고 알려준다', () => {
+    const { container } = render(h(ExcerptReader, { ...base, closing }));
+    const pile = container.querySelector('[role="group"]') as HTMLElement;
+    expect(pile.getAttribute('aria-label')).toContain('마지막 장은 책 후기');
+    cleanup();
+    const none = render(h(ExcerptReader, base));
+    const group = none.container.querySelector('[role="group"]') as HTMLElement;
+    expect(group.getAttribute('aria-label')).not.toContain('책 후기');
+  });
+
+  it('넘겨서 후기 장이 맨 위에 오면 위치 표시에 · 책 후기가 붙는다', () => {
+    const { container } = render(h(ExcerptReader, { ...base, closing }));
+    expect(position(container)).toBe('1/3');
+    fireEvent.click(screen.getByRole('button', { name: '다음 장' }));
+    expect(position(container)).toBe('2/3');
+    fireEvent.click(screen.getByRole('button', { name: '다음 장' }));
+    expect(position(container)).toBe('3/3 · 책 후기');
+  });
+
+  it('후기가 없으면 위치 표시는 그대로다', () => {
+    const { container } = render(h(ExcerptReader, base));
+    fireEvent.click(screen.getByRole('button', { name: '다음 장' }));
+    expect(position(container)).toBe('2/2');
+  });
+
+  it('한 줄로 펼치면 후기가 마지막 li다', () => {
+    const { container } = render(h(ExcerptReader, { ...base, closing }));
+    fireEvent.click(screen.getByRole('button', { name: '한 줄로 펼치기' }));
+    const items = Array.from(container.querySelectorAll('ol > li'));
+    expect(items.length).toBe(3);
+    const last = items[items.length - 1] as HTMLElement;
+    expect(last.className).toContain('memo-slip');
+    expect(last.className).not.toContain('vellum-slip');
+    expect(last.textContent).toContain('첫 줄');
+    expect(memo(container).length).toBe(1);
+  });
+
+  it('본문은 줄바꿈을 그대로 두고 길면 접는다', () => {
+    const { container } = render(h(ExcerptReader, { ...base, closing }));
     const body = screen.getByText(
       (_, el) => el?.textContent === '첫 줄\n둘째 줄' && el.tagName === 'P'
     );
+    expect(memo(container)[0].contains(body)).toBe(true);
     expect(body.className).toContain('whitespace-pre-wrap');
-    expect(sec.textContent).toContain('3월 20일');
+    expect(body.className).toContain('break-words');
+    expect(body.style.webkitLineClamp).not.toBe('');
   });
 
-  it('문장이 없는 발췌집에도 놓인다', () => {
+  it('문장이 없는 발췌집에는 후기 한 장만 놓이고 빈 안내문은 그대로다', () => {
     const { container } = render(
       h(ExcerptReader, { ...base, quotes: [], entryDates: [], closing })
     );
-    expect(section(container)).toBeTruthy();
+    expect(screen.getByText(/옮겨 적은 문장이 없어요/)).toBeTruthy();
+    expect(memo(container).length).toBe(1);
+    expect(container.querySelector('[role="group"]')).toBeNull();
+    expect(screen.queryByRole('button', { name: '한 줄로 펼치기' })).toBeNull();
+    expect(memo(container)[0].textContent).toContain('첫 줄');
   });
 
-  it('closing이 없거나 null이면 구역이 없다', () => {
+  it('closing이 없거나 null이면 후기 장이 없다', () => {
     const none = render(h(ExcerptReader, base));
-    expect(section(none.container)).toBeNull();
+    expect(memo(none.container).length).toBe(0);
     cleanup();
     const nul = render(h(ExcerptReader, { ...base, closing: null }));
-    expect(section(nul.container)).toBeNull();
+    expect(memo(nul.container).length).toBe(0);
+    expect(slips(nul.container).length).toBe(2);
   });
 
   it('내 글이 나만 보기면 날짜 곁에 나만 보기를 적는다', () => {
     const { container } = render(
       h(ExcerptReader, { ...base, closing: { ...closing, isPrivate: true } })
     );
-    const sec = section(container);
+    const slip = memo(container)[0];
     const mark = screen.getByText('나만 보기');
-    expect(sec.contains(mark)).toBe(true);
-    // 날짜와 같은 줄, 같은 글자 크기
-    const time = sec.querySelector('time') as HTMLElement;
+    expect(slip.contains(mark)).toBe(true);
+    const time = slip.querySelector('time') as HTMLElement;
     expect(mark.parentElement).toBe(time.parentElement);
     expect(mark.className).toContain('text-[13px]');
   });
@@ -86,9 +148,11 @@ describe('발췌집의 덮으며', () => {
     expect(screen.queryByText('나만 보기')).toBeNull();
   });
 
-  it('내보내기 버튼에는 closing을 넘기지 않는다', () => {
-    render(h(ExcerptReader, { ...base, closing }));
+  it('내보내기 버튼에는 closing을 넘기지 않고 문장 수에도 세지 않는다', () => {
+    const { container } = render(h(ExcerptReader, { ...base, closing }));
     expect(exportProps.last).toBeTruthy();
     expect(exportProps.last).not.toHaveProperty('closing');
+    expect(exportProps.last?.quotes).toEqual(base.quotes);
+    expect(colophon(container).textContent).toContain('문장 2');
   });
 });
