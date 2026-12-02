@@ -29,7 +29,7 @@ export default function YearDiary({ diary, years, today }: Props) {
     <div className="pb-12">
       <Link
         href="/profile"
-        className={`inline-flex min-h-11 items-center font-sans text-[15px] font-semibold text-ink-sub ${LINK_FOCUS}`}
+        className={`inline-flex min-h-11 items-center font-sans text-button-sm text-ink-sub ${LINK_FOCUS}`}
       >
         ‹ 프로필
       </Link>
@@ -50,7 +50,7 @@ export default function YearDiary({ diary, years, today }: Props) {
           <p className="font-serif text-note text-ink-sub">이 해에는 남긴 기록이 없어요</p>
           <Link
             href="/profile"
-            className={`mt-2 inline-flex min-h-11 items-center font-sans text-[17px] font-semibold text-accent ${LINK_FOCUS}`}
+            className={`mt-2 inline-flex min-h-11 items-center font-sans text-button text-accent ${LINK_FOCUS}`}
           >
             프로필로 돌아가기
           </Link>
@@ -113,11 +113,17 @@ export default function YearDiary({ diary, years, today }: Props) {
                       href={`/books/${row.bookId}`}
                       className={`flex min-h-11 items-baseline gap-2 py-2 pl-[5.5rem] ${LINK_FOCUS}`}
                     >
-                      <span data-skeleton className="font-serif text-[18px] text-ink">
+                      <span
+                        data-skeleton
+                        className="min-w-0 break-words font-serif text-[18px] text-ink"
+                      >
                         『{row.title}』
                       </span>
                       {row.sentenceCount > 0 && (
-                        <span data-skeleton className="font-sans text-caption text-ink-sub">
+                        <span
+                          data-skeleton
+                          className="shrink-0 font-sans text-caption text-ink-sub"
+                        >
                           · 문장 {row.sentenceCount}개
                         </span>
                       )}
@@ -139,7 +145,7 @@ export default function YearDiary({ diary, years, today }: Props) {
             <Link
               href={diaryHref(prev)}
               aria-label={`${prev}년`}
-              className={`inline-flex min-h-11 items-center font-sans text-[15px] font-semibold text-ink-sub ${LINK_FOCUS}`}
+              className={`inline-flex min-h-11 items-center font-sans text-button-sm text-ink-sub ${LINK_FOCUS}`}
             >
               ‹ {prev}
             </Link>
@@ -150,7 +156,7 @@ export default function YearDiary({ diary, years, today }: Props) {
             <Link
               href={diaryHref(next)}
               aria-label={`${next}년`}
-              className={`inline-flex min-h-11 items-center font-sans text-[15px] font-semibold text-ink-sub ${LINK_FOCUS}`}
+              className={`inline-flex min-h-11 items-center font-sans text-button-sm text-ink-sub ${LINK_FOCUS}`}
             >
               {next} ›
             </Link>

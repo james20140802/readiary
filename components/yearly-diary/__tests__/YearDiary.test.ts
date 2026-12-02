@@ -105,6 +105,14 @@ describe('YearDiary', () => {
     expect(lis[0].querySelector('a')?.getAttribute('href')).toBe('/books/b3');
   });
 
+  it('읽고 있는 책의 긴 제목은 제 칸에서 줄바꿈하고 문장 수를 밀어내지 않는다', () => {
+    renderDiary();
+    const row = document.querySelector('ul > li a') as HTMLElement;
+    const [title, count] = Array.from(row.querySelectorAll('span'));
+    expect(title.className.split(/\s+/)).toContain('min-w-0');
+    expect(count.className.split(/\s+/)).toContain('shrink-0');
+  });
+
   it('올해가 아니면 이 해에 읽던 책이다', () => {
     renderDiary(DIARY, YEARS, '2027-01-05');
     expect(screen.getByText('이 해에 읽던 책')).toBeTruthy();

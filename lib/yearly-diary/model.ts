@@ -1,14 +1,14 @@
 import type { DiaryFinishedRow, DiaryYear } from './types';
 
 const YEAR_PATTERN = /^\d{4}$/;
-const MIN_YEAR = 1900;
-const MAX_YEAR = 2100;
+export const MIN_DIARY_YEAR = 1900;
+export const MAX_DIARY_YEAR = 2100;
 
 /** URL의 해 조각을 읽는다. 네 자리 숫자이고 1900~2100일 때만 해다. */
 export function parseDiaryYear(param: string): number | null {
   if (!YEAR_PATTERN.test(param)) return null;
   const year = Number(param);
-  return year >= MIN_YEAR && year <= MAX_YEAR ? year : null;
+  return year >= MIN_DIARY_YEAR && year <= MAX_DIARY_YEAR ? year : null;
 }
 
 export function diaryHref(year: number): string {

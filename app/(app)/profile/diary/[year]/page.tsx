@@ -13,7 +13,10 @@ export default async function YearDiaryPage({ params }: Props) {
   const year = parseDiaryYear((await params).year);
   if (year === null) notFound();
 
-  const [diary, years] = await Promise.all([fetchDiaryYear(year), fetchDiaryYears()]);
+  const [diary, years] = await Promise.all([
+    fetchDiaryYear(year),
+    fetchDiaryYears().catch(() => [] as number[]),
+  ]);
 
   return <YearDiary diary={diary} years={years} today={todayKST()} />;
 }

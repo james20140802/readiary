@@ -73,7 +73,7 @@ insert into public.user_books(id, user_id, book_id, is_finished, finished_at, cr
   (t.id(31), t.id(1), t.id(30), true, null, '2026-01-03 00:00+00'),
   (t.id(41), t.id(1), t.id(40), true, null, '2026-01-04 00:00+00'),
   (t.id(51), t.id(1), t.id(50), false, null, '2026-01-05 00:00+00'),
-  (t.id(61), t.id(1), t.id(60), false, '2026-06-01 00:00+00', '2026-01-06 00:00+00'),
+  (t.id(61), t.id(1), t.id(60), false, '2023-06-01 00:00+00', '2026-01-06 00:00+00'),
   (t.id(71), t.id(1), t.id(70), true, '2026-08-01 00:00+00', '2026-01-07 00:00+00');
 insert into public.friends(user_id, friend_id, status, accepted_at) values
   (t.id(1), t.id(3), 'accepted', now());
@@ -85,7 +85,8 @@ insert into public.entries(id, user_book_id, date, quote, note, is_private) valu
   (t.id(1051), t.id(51), '2026-05-01', '읽는 중 문장 1', null, false),
   (t.id(1052), t.id(51), '2026-05-02', '읽는 중 문장 2', null, false),
   (t.id(1053), t.id(51), '2026-05-03', null, '읽는 중 생각', false),
-  (t.id(1061), t.id(61), '2026-06-10', '취소한 책 문장', null, false);
+  (t.id(1061), t.id(61), '2026-06-10', '취소한 책 문장', null, false),
+  (t.id(1012), t.id(11), '2027-02-03', '이듬해 문장', null, false);
 insert into public.book_closings(user_book_id, user_id, body, is_private) values
   (t.id(11), t.id(1), '읽는 내내 숨을 골랐다', true),
   (t.id(71), t.id(1), repeat('가', 400), false);
@@ -174,10 +175,15 @@ declare
 begin
   v := t.yr(1, 2027);
   perform t.eq('2027 bookCount', v -> 'bookCount', '1');
+  perform t.eq('2027 sentenceCount', v -> 'sentenceCount', '1');
   perform t.eq('2027 B2', v -> 'finished' -> 0, jsonb_build_object(
     'userBookId', t.id(21), 'bookId', t.id(20), 'title', 'B2', 'author', null,
     'finishedOn', '2027-01-01', 'month', 1, 'sentence', null, 'closing', null, 'closingMore', false));
-  perform t.eq('2027 reading', v -> 'reading', '[]');
+  -- 판단 6: 2026에 완독한 B1이 2027에 문장을 남겼으면 2027의 읽고 있는 책에 들고, 완독 줄에는 없다.
+  perform t.eq('2027 reading', v -> 'reading', jsonb_build_array(
+    jsonb_build_object('userBookId', t.id(11), 'bookId', t.id(10), 'title', 'B1', 'sentenceCount', 1)));
+  perform t.eq('2027 finished is B2 only', (select jsonb_agg(x ->> 'userBookId') from jsonb_array_elements(v -> 'finished') x),
+    jsonb_build_array(t.id(21)));
 
   v := t.yr(1, 2025);
   perform t.eq('2025 B3 reading', v, jsonb_build_object('year', 2025, 'bookCount', 0, 'sentenceCount', 0,
