@@ -336,6 +336,7 @@ export default function BookDetailContent({
     let slips = 0;
     return (
       <div>
+        {closingNote}
         <div className="mb-1 flex items-center justify-between">
           <h2 className="font-sans text-overline text-ink-sub">
             {desktop ? '이 책에서 남긴 기록' : '기록'} {list.length}
@@ -415,7 +416,6 @@ export default function BookDetailContent({
             )}
           </>
         )}
-        {closingNote}
       </div>
     );
   };

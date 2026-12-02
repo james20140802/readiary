@@ -151,28 +151,44 @@ function show(
 const regions = () => screen.queryAllByRole('region', { name: '책 후기' });
 
 describe('책 상세의 덮으며', () => {
-  it('완독한 책이면 마지막 기록 뒤에 놓인다 — 정렬을 바꿔도 뒤', () => {
+  it('완독한 책이면 원고 맨 위, 기록 제목줄과 첫 기록보다 앞에 놓인다 — 정렬을 바꿔도 앞', () => {
     show(ownClosing());
     expect(regions().length).toBe(2);
     const region = regions()[0];
     const cards = screen.getAllByTestId('entry-card');
     expect(cards.length).toBeGreaterThan(0);
+    const heading = screen.getAllByRole('heading', { name: /기록/ })[0];
+    expect(region.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     for (const c of cards.slice(0, 2)) {
-      expect(c.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(region.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
     fireEvent.click(screen.getAllByRole('button', { name: /순서 바꾸기/ })[0]);
     for (const c of screen.getAllByTestId('entry-card').slice(0, 2)) {
       expect(
-        c.compareDocumentPosition(regions()[0]) & Node.DOCUMENT_POSITION_FOLLOWING
+        regions()[0].compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING
       ).toBeTruthy();
     }
+    // 데스크톱 칸의 복사본도 같다
+    const desk = regions()[1];
+    const deskHeading = screen.getAllByRole('heading', { name: /이 책에서 남긴 기록/ })[0];
+    expect(
+      desk.compareDocumentPosition(deskHeading) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
   });
 
-  it('처음 남긴 기록이에요 줄보다도 뒤에 놓인다', () => {
+  it('처음 남긴 기록이에요 줄보다도 앞에 놓인다', () => {
     show(ownClosing());
     const foot = screen.getAllByText('처음 남긴 기록이에요')[0];
     expect(
-      foot.compareDocumentPosition(regions()[0]) & Node.DOCUMENT_POSITION_FOLLOWING
+      regions()[0].compareDocumentPosition(foot) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
+  it('기록이 없는 책에서는 빈 안내문보다 앞에 놓인다', () => {
+    show(ownClosing(), { entries: [] });
+    const empty = screen.getAllByText('아직 이 책에 남긴 기록이 없어요.')[0];
+    expect(
+      regions()[0].compareDocumentPosition(empty) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
   });
 
