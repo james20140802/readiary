@@ -54,6 +54,8 @@ export function frameFor(pathname: string): Frame {
   if (BARE_PREFIXES.some((p) => matches(pathname, p))) return 'bare';
   if (/^\/entry\/[^/]+$/.test(pathname) || /^\/social\/u\/[^/]+\/entry\/[^/]+$/.test(pathname))
     return 'leaves';
+  // 한 해의 책은 /profile 아래지만 장 넘김이 아니라 plain 틀이다 — LEAVES_ROUTES보다 먼저 가른다
+  if (/^\/profile\/diary\/[^/]+$/.test(pathname)) return 'plain';
   if (LEAVES_ROUTES.some((p) => matches(pathname, p))) return 'leaves';
   if (LEAVES_EXACT.some((re) => re.test(pathname))) return 'leaves';
   return 'plain';

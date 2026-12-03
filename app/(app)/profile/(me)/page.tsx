@@ -11,6 +11,7 @@ import { PROFILE_SHELF_LIMIT, toShelfBook } from '@/lib/books/shelfBook';
 import { buildInviteSlug } from '@/lib/social/invite';
 import { todayKST } from '@/lib/dates';
 import { fetchMySentences } from '@/lib/monthly-sentence/server';
+import { fetchDiaryShelf } from '@/lib/yearly-diary/server';
 import MeView from '@/components/profile/MeView';
 import { formatPublishedDate } from '@/components/profile/meModel';
 
@@ -24,7 +25,7 @@ export default async function ProfilePage() {
     return <p className="mt-10 text-center text-danger">로그인이 필요합니다.</p>;
   }
 
-  const [{ profile, userBooks }, stats, retrospect, readingStats, rhythm, sentences] =
+  const [{ profile, userBooks }, stats, retrospect, readingStats, rhythm, sentences, diaryYears] =
     await Promise.all([
       fetchProfileData(user.id),
       getUserStats(user.id),
@@ -33,6 +34,8 @@ export default async function ProfilePage() {
       fetchReadingRhythm(),
       // 달마다 한 문장은 다른 칸과 따로 실패한다 — 못 읽으면 그 목록만 실패를 알린다
       fetchMySentences(user.id).catch(() => null),
+      // 해 목록도 따로 실패한다 — 못 읽으면 그 줄만 그리지 않는다
+      fetchDiaryShelf().catch(() => null),
     ]);
 
   if (!profile || !userBooks) {
@@ -65,6 +68,7 @@ export default async function ProfilePage() {
       shelfBooks={shelfBooks}
       shelfTotal={userBooks.length}
       sentences={sentences}
+      diaryYears={diaryYears}
       bookmark={bookmark}
       canBookmark={userBooks.some((ub) => ub.is_finished)}
       rhythm={rhythm}

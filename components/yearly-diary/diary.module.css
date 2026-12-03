@@ -1,0 +1,125 @@
+/* 연표 — 일기장의 여백선을 시간의 축으로 쓴다. 여백(왼쪽)에 달과 날, 선 위에 점, 오른쪽에 책.
+   선은 줄마다 한 토막씩 있고, 줄이 화면에 들어올 때 위에서 아래로 그어진다. */
+.row {
+  --date-w: 3.25rem;
+  --rail-w: 1.5rem;
+  --dot-y: 1.9rem; /* 줄 위에서 점 가운데까지 — 제목 첫 줄의 가운데 */
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--date-w) var(--rail-w) minmax(0, 1fr);
+}
+.rail,
+.dot {
+  position: absolute;
+  left: calc(var(--date-w) + var(--rail-w) / 2);
+  pointer-events: none;
+}
+.rail {
+  top: 0;
+  bottom: -1px; /* 다음 줄의 토막과 1px 겹쳐 선이 끊겨 보이지 않게 */
+  width: 1px;
+  margin-left: -0.5px;
+  background: rgb(var(--margin));
+  transform-origin: top;
+}
+.row:first-child .rail {
+  top: var(--dot-y);
+}
+.dot {
+  top: var(--dot-y);
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  border-radius: 9999px;
+  border: 1.5px solid rgb(var(--margin));
+  background: rgb(var(--paper));
+}
+/* 표지 — 그림자 없이 가는 테두리만(깊이는 간지에만). 책 표지 공용 그림자를 누르려고 선택자를 겹친다 */
+.flat.flat {
+  box-shadow: 0 0 0 1px rgb(var(--hairline));
+}
+/* 겹쳐 놓은 표지 사이를 종이색 틈으로 가른다 */
+.stacked.stacked {
+  box-shadow: 0 0 0 1.5px rgb(var(--paper));
+}
+.cover {
+  transition: transform 160ms var(--ease-out);
+}
+.link:active .cover {
+  transform: scale(0.97);
+}
+
+/* 등장 — 스크립트가 켜진 화면에서만 숨겨 두고, 줄이 화면에 들어오면 data-in으로 드러낸다.
+   스크립트가 늦거나 죽어도 글이 숨은 채 남지 않게 2.5초 뒤에는 스스로 나타난다. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .reveal .row .body,
+  .reveal .row .date {
+    opacity: 0;
+    transform: translateY(8px);
+    transition:
+      opacity 300ms var(--ease-out) var(--d, 0ms),
+      transform 300ms var(--ease-out) var(--d, 0ms);
+    animation: diary-safety 300ms var(--ease-out) 2.5s forwards;
+  }
+  .reveal .row .dot {
+    opacity: 0;
+    transform: scale(0.6);
+    transition:
+      opacity 200ms var(--ease-out) var(--d, 0ms),
+      transform 200ms var(--ease-out) var(--d, 0ms);
+    animation: diary-safety 200ms var(--ease-out) 2.5s forwards;
+  }
+  .reveal .row .rail {
+    transform: scaleY(0);
+    transition: transform 500ms var(--ease-out) var(--d, 0ms);
+    animation: diary-safety 300ms var(--ease-out) 2.5s forwards;
+  }
+  .reveal .row[data-in] .body,
+  .reveal .row[data-in] .date,
+  .reveal .row[data-in] .dot,
+  .reveal .row[data-in] .rail {
+    opacity: 1;
+    transform: none;
+    animation: none;
+  }
+}
+/* 동작 줄이기 — 움직이지 않고 옅어졌다 나타나기만 한다. 선은 처음부터 그어져 있다 */
+@media (scripting: enabled) and (prefers-reduced-motion: reduce) {
+  .reveal .row .body,
+  .reveal .row .date,
+  .reveal .row .dot {
+    opacity: 0;
+    transition: opacity 200ms ease;
+    animation: diary-safety 200ms ease 2.5s forwards;
+  }
+  .reveal .row[data-in] .body,
+  .reveal .row[data-in] .date,
+  .reveal .row[data-in] .dot {
+    opacity: 1;
+    animation: none;
+  }
+}
+@keyframes diary-safety {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 프로필의 해 한 줄 — 누르면 살짝 눌린다 */
+.year {
+  transition: transform 160ms var(--ease-out);
+}
+.year:active {
+  transform: scale(0.98);
+}
+@media (prefers-reduced-motion: reduce) {
+  .year,
+  .cover {
+    transition: none;
+  }
+  .year:active,
+  .link:active .cover {
+    transform: none;
+  }
+}
