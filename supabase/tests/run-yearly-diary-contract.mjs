@@ -1,5 +1,5 @@
 // Isolated, in-memory Postgres only. No Supabase credentials or remote connections.
-// 빈 DB에 Supabase 스텁과 저장소 마이그레이션 전체를 적용한 뒤, 해마다 일기장 계약 SQL을 실행한다.
+// 빈 DB에 Supabase 스텁과 저장소 마이그레이션 전체를 적용한 뒤, 한 해의 책 계약 SQL을 실행한다.
 // SQL 안의 raise exception이 실패다.
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';

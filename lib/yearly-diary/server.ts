@@ -2,7 +2,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { MAX_DIARY_YEAR, MIN_DIARY_YEAR } from './model';
 import type { DiaryShelfYear, DiaryYear } from './types';
 
-// 해마다 일기장은 본문이라 불러오지 못하면 오류 화면이 받아야 한다. 빈 해로 삼키지 않고 던진다.
+// 한 해의 책은 본문이라 불러오지 못하면 오류 화면이 받아야 한다. 빈 해로 삼키지 않고 던진다.
 function fail(error: { code?: string }): never {
   console.error('Yearly diary unavailable:', error.code);
   throw new Error('yearly_diary_unavailable');

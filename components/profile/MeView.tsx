@@ -51,7 +51,7 @@ export interface MeViewProps {
   settingsHref?: string;
   /** 최근 석 달의 기록 시각 무늬(언제 읽었나) — 없거나 못 읽으면 그 칸을 그리지 않는다 */
   rhythm?: RhythmMonth[] | null;
-  /** 해마다 일기장의 해 목록 — 없거나 못 읽으면 그 줄을 그리지 않는다 */
+  /** 한 해의 책의 해 목록 — 없거나 못 읽으면 그 줄을 그리지 않는다 */
   diaryYears?: DiaryShelfYear[] | null;
 }
 

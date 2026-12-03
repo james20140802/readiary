@@ -24,9 +24,9 @@ const SHELF = [
 ];
 
 describe('DiaryYearList', () => {
-  it('해마다 일기장 제목과 해 링크를 차례로 그린다', () => {
+  it('한 해의 책 제목과 해 링크를 차례로 그린다', () => {
     render(h(DiaryYearList, { years: SHELF, ...CLASSES }));
-    expect(screen.getByRole('heading', { level: 2, name: '해마다 일기장' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: '한 해의 책' })).toBeTruthy();
     const links = screen.getAllByRole('link');
     expect(links.map((a) => a.getAttribute('aria-label'))).toEqual([
       '2026년, 책 7권, 문장 132개',

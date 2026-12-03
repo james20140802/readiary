@@ -16,7 +16,7 @@ interface DiaryYearListProps {
   captionClassName: string;
 }
 
-/** 프로필 일기장 장의 해마다 일기장 — 해마다 한 줄, 그 해에 다 읽은 책의 표지를 늘어놓고 연표로 보낸다 */
+/** 프로필 일기장 장의 한 해의 책 — 해마다 한 줄, 그 해에 다 읽은 책의 표지를 늘어놓고 연표로 보낸다 */
 export default function DiaryYearList({
   years,
   headingClassName,
@@ -25,8 +25,8 @@ export default function DiaryYearList({
   if (!years || years.length === 0) return null;
   return (
     <>
-      <h2 className={headingClassName}>해마다 일기장</h2>
-      <p className={clsx(captionClassName, 'mt-1.5')}>한 해에 다 읽은 책을 차례로</p>
+      <h2 className={headingClassName}>한 해의 책</h2>
+      <p className={clsx(captionClassName, 'mt-1.5')}>다 읽은 책을 날짜순으로</p>
       <ul className="mt-3 border-b border-hairline">
         {years.map((y) => {
           const summary = diarySummary(y);

@@ -1,4 +1,4 @@
-/** 해마다 일기장의 완독한 책 한 줄. 놓이는 날은 finished_at의 KST 날짜, 없으면 마지막 기록 날짜의 해다. */
+/** 한 해의 책의 완독한 책 한 줄. 놓이는 날은 finished_at의 KST 날짜, 없으면 마지막 기록 날짜의 해다. */
 export interface DiaryFinishedRow {
   userBookId: string;
   bookId: string;
@@ -16,7 +16,7 @@ export interface DiaryFinishedRow {
   closingMore: boolean;
 }
 
-/** 해마다 일기장의 읽은 책 한 줄. 그 해에 기록을 남겼지만 완독 줄에 없는 책이다. */
+/** 한 해의 책의 읽은 책 한 줄. 그 해에 기록을 남겼지만 완독 줄에 없는 책이다. */
 export interface DiaryReadingRow {
   userBookId: string;
   bookId: string;

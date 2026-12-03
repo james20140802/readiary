@@ -13,15 +13,15 @@ Readiary는 마음에 남은 문장과 생각을 가볍게 기록하고, 시간�
 
 ### 실제 제품의 주요 공간
 
-| 공간        | 사용자가 하는 일                                                                                                          | 코드 입구                                            |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| 랜딩        | 문장 기록과 회고의 가치를 체험하고 시작한다                                                                               | `components/landing/`                                |
-| 오늘        | 문장·생각을 남기고 지난 기록과 읽던 책을 다시 만난다                                                                      | `app/(app)/today/`                                   |
-| 내 책장     | 책을 등록하고, 책등 또는 목록으로 찾아 기록·완독·발췌집으로 이동한다                                                      | `app/(app)/books/`, `components/books/`              |
-| 소셜        | 친구를 찾고 문장 엽서를 읽고 반응한다                                                                                     | `app/(app)/social/`, `components/social/`            |
-| 달의 발췌집 | 끝난 달의 문장을 골라 한 권으로 엮고, 친구와 다시 읽는다                                                                  | `app/(app)/excerpts/`, `components/monthly-excerpt/` |
-| 프로필      | 자신의 독서 이력을 한 권의 책처럼 펼쳐 보고 대표 문장·책갈피를 고르며, 해마다 일기장에서 한 해에 다 읽은 책의 연표를 본다 | `app/(app)/profile/`, `components/profile/`          |
-| 알림        | 앱 안의 소식과 기기별 독서 알림 설정을 확인한다                                                                           | `app/(app)/notifications/`, `lib/push/`              |
+| 공간        | 사용자가 하는 일                                                                                                      | 코드 입구                                            |
+| ----------- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| 랜딩        | 문장 기록과 회고의 가치를 체험하고 시작한다                                                                           | `components/landing/`                                |
+| 오늘        | 문장·생각을 남기고 지난 기록과 읽던 책을 다시 만난다                                                                  | `app/(app)/today/`                                   |
+| 내 책장     | 책을 등록하고, 책등 또는 목록으로 찾아 기록·완독·발췌집으로 이동한다                                                  | `app/(app)/books/`, `components/books/`              |
+| 소셜        | 친구를 찾고 문장 엽서를 읽고 반응한다                                                                                 | `app/(app)/social/`, `components/social/`            |
+| 달의 발췌집 | 끝난 달의 문장을 골라 한 권으로 엮고, 친구와 다시 읽는다                                                              | `app/(app)/excerpts/`, `components/monthly-excerpt/` |
+| 프로필      | 자신의 독서 이력을 한 권의 책처럼 펼쳐 보고 대표 문장·책갈피를 고르며, 한 해의 책에서 그해에 다 읽은 책의 연표를 본다 | `app/(app)/profile/`, `components/profile/`          |
+| 알림        | 앱 안의 소식과 기기별 독서 알림 설정을 확인한다                                                                       | `app/(app)/notifications/`, `lib/push/`              |
 
 ## Design Context — 일기장과 간지
 
@@ -158,7 +158,7 @@ DB 집계·Supabase RPC·상한 있는 미리보기로 왕복과 전송량을 �
 - 기록 공개 범위에서 `is_private=false`는 친구 열람 가능 상태이며, 인터넷 전체에 자동 공개한다는 뜻이 아니다. 외부 링크는 별도의 명시적 공유 상태(`shared_at`)를 확인한다.
 - 책마다 놓이는 한 문장(이 책의 문장)은 `components/book-sentence/`, `lib/book-sentence/`, `app/api/book-sentences/`다. 고른 문장이 없으면 일기장 설정의 자동 기준이 정한다.
 - 덮으며(책을 덮으며 남긴 글)는 `components/book-closing/`, `lib/book-closing/`, `app/api/book-closings/`다. 완독한 책에만 쓰며, 나만 보기 글은 친구에게 글도 자리도 보이지 않는다. 책 상세 원고의 맨 위와 책별 발췌집 묶음의 첫 장(메모지)에 놓인다.
-- 해마다 일기장(한 해에 다 읽은 책의 연표)은 `components/yearly-diary/`, `lib/yearly-diary/`, `app/(app)/profile/diary/[year]/`다. 저장하지 않고 읽을 때 계산하며 본인만 본다.
+- 한 해의 책(한 해에 다 읽은 책의 연표)은 `components/yearly-diary/`, `lib/yearly-diary/`, `app/(app)/profile/diary/[year]/`다. 저장하지 않고 읽을 때 계산하며 본인만 본다.
 - 사진에서 문장 옮기기는 `components/photo-quote/`(버튼·고르는 화면), `lib/photo-quote/`(계산·Vision), `app/api/photo-text/`다. `NEXT_PUBLIC_PHOTO_QUOTE_ENABLED`와 서버 전용 `GOOGLE_VISION_API_KEY`가 모두 있어야 켜진다. 사진과 읽은 글은 저장하지도 로그에 남기지도 않는다.
 - Next PWA/Workbox, Vercel 배포를 사용한다. 알림 기능 구현과 실제 자동 발송 활성화 상태는 다르므로 현재 운영 문서와 설정을 별도로 확인한다.
 
