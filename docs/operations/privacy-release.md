@@ -222,7 +222,7 @@ delete from public.notifications where type in ('excerpt_like','excerpt_comment'
 - 글을 나만 보기로 바꾼 직후 친구 쪽 브라우저·PWA 캐시 동작.
 - iOS 설치형 PWA 실기기에서 덮으며 입력 시트의 키보드 동작.
 
-## 한 해의 책 (2026-12-02, 첫 마이그레이션 적용 완료 · 표지 마이그레이션은 화면으로 적용 확인 · 코드 머지 전)
+## 한 해의 책 (2026-12-03, 마이그레이션 둘 적용 완료 · 코드 머지 완료)
 
 화면 이름은 2026-12-03에 '해마다 일기장'에서 '한 해의 책'으로 바꿨다. 설계 문서와 마이그레이션 주석의 '해마다 일기장'은 같은 기능이다.
 
@@ -249,7 +249,7 @@ delete from public.notifications where type in ('excerpt_like','excerpt_comment'
 
 **적용 순서.** 마이그레이션 `20261202090000_yearly_diary.sql`은 2026-12-02에 SQL Editor로 프로덕션에 적용했다(이력 버전 `20261202134958`, 이름 `yearly_diary`). 적용 뒤 읽기 쿼리로 함수 둘의 인자, SECURITY DEFINER, 빈 `search_path`, anon 실행 권한 없음, authenticated 실행 권한 있음을 확인했다. 새 함수 둘만 더하므로 옛 코드가 돌아가는 동안 적용해도 안전하다.
 
-표지 마이그레이션 `20261202100000_yearly_diary_covers.sql`은 사용자가 SQL Editor로 실행했다. 2026-12-03에 미리보기 배포의 프로필에서 해 목록과 표지가 그려지는 것으로 `get_diary_shelf`의 적용을 확인했다. 권한, `get_diary_year`의 `coverUrl`, 이력 행(`yearly_diary_covers`)은 DB에서 직접 확인하지 못했다. 이 마이그레이션은 `get_diary_year`의 응답에 `coverUrl` 키를 더하고 `get_diary_shelf`를 새로 만든다. 키와 함수를 더할 뿐이라 코드보다 먼저 적용해도 안전하다. 적용하기 전에 새 코드를 배포하면 프로필의 해 목록이 그려지지 않고(읽기 실패는 그 줄만 숨긴다) 연표의 표지는 제목으로 그린 표지로 나온다.
+표지 마이그레이션 `20261202100000_yearly_diary_covers.sql`은 사용자가 SQL Editor로 실행했다. 2026-12-03에 미리보기 배포의 프로필에서 해 목록과 표지가 그려지는 것으로 `get_diary_shelf`의 적용을 확인했다. 같은 날 사용자가 DB에서 적용을 확인했다고 알려 왔다. 저장소 쪽에서 읽기 쿼리로 다시 대조하지는 않았다. 이 마이그레이션은 `get_diary_year`의 응답에 `coverUrl` 키를 더하고 `get_diary_shelf`를 새로 만든다. 키와 함수를 더할 뿐이라 코드보다 먼저 적용해도 안전하다. 적용하기 전에 새 코드를 배포하면 프로필의 해 목록이 그려지지 않고(읽기 실패는 그 줄만 숨긴다) 연표의 표지는 제목으로 그린 표지로 나온다.
 
 **코드를 되돌릴 때.** 함수는 남겨도 된다. 옛 코드는 부르지 않는다.
 
