@@ -503,15 +503,26 @@ export default function MeView(props: MeViewProps) {
         </DesktopLeaf>
 
         <DesktopLeaf id="me-diary">
-          <div className="max-w-[760px]">
-            <h2 className={H2_DESK}>일기장</h2>
-            <p className={clsx(CAP, 'mt-1.5')}>달마다 한 문장</p>
-            <MySentences initial={sentences} />
-            <DiaryYearList
-              years={diaryYears ?? null}
-              headingClassName={clsx(H2_DESK, 'mt-[34px]')}
-              captionClassName={CAP}
-            />
+          {/* 넓은 화면에서는 달마다 한 문장 옆에 해 목록을 둔다. 문장은 읽기 폭(760px)을 넘지 않는다.
+              해 목록이 없으면 한 단으로 남는다 */}
+          <div
+            className={clsx(
+              'grid items-start gap-14',
+              diaryYears?.length && 'xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] xl:gap-16'
+            )}
+          >
+            <div className="max-w-[760px]">
+              <h2 className={H2_DESK}>일기장</h2>
+              <p className={clsx(CAP, 'mt-1.5')}>달마다 한 문장</p>
+              <MySentences initial={sentences} />
+            </div>
+            <div className="max-w-[760px] xl:max-w-none">
+              <DiaryYearList
+                years={diaryYears ?? null}
+                headingClassName={H2_DESK}
+                captionClassName={CAP}
+              />
+            </div>
           </div>
           {rhythm && (
             <div className="mt-20 border-t border-hairline pt-14">
