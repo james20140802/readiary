@@ -6,15 +6,16 @@ import {
   PHOTO_TEXT_PRIVACY_ANNOUNCED,
   PHOTO_TEXT_PRIVACY_EFFECTIVE,
   PHOTO_TEXT_PRIVACY_EFFECTIVE_AT,
-  PRIVACY_EFFECTIVE,
   PRIVACY_POLICY,
+  TERMS_EFFECTIVE,
 } from '../texts';
+import { PRIVACY_2026_12_13 } from '../archive';
 import { splitLegalBlocks } from '../blocks';
 
 describe('사진 글자 읽기 — 개인정보처리방침', () => {
-  it('걸려 있는 개정판의 공고일과 시행일은 그대로다', () => {
+  it('함께 걸려 있던 개정판(탈퇴 14일 유예)의 공고일과 시행일은 그대로다', () => {
     expect(LEGAL_ANNOUNCED).toBe('2026년 11월 13일');
-    expect(PRIVACY_EFFECTIVE).toBe('2026년 12월 13일');
+    expect(TERMS_EFFECTIVE).toBe('2026년 12월 13일');
     expect(ACCOUNT_DELETION_EFFECTIVE_AT).toBe('2026-12-13T00:00:00+09:00');
   });
 
@@ -52,9 +53,9 @@ describe('사진 글자 읽기 — 개인정보처리방침', () => {
     expect(PRIVACY_POLICY).toContain('사진 글자 읽기에 쓴 사진과 읽은 결과도 저장하지 않습니다.');
   });
 
-  it('부칙에 이 항목의 공고와, 시행 전에는 동의한 이용자에게만 적용함을 적는다', () => {
-    expect(PRIVACY_POLICY).toContain(
-      `${PHOTO_TEXT_PRIVACY_ANNOUNCED} 공고하며 ${PHOTO_TEXT_PRIVACY_EFFECTIVE}부터 시행하되, 그 전에는 기능 안에서 따로 동의한 이용자에게만 적용합니다.`
+  it('그 판(12월 13일 시행)의 부칙에 이 항목의 공고와, 시행 전에는 동의한 이용자에게만 적용함을 적었다', () => {
+    expect(PRIVACY_2026_12_13).toContain(
+      `2026년 11월 21일 공고하며 2026년 11월 28일부터 시행하되, 그 전에는 기능 안에서 따로 동의한 이용자에게만 적용합니다.`
     );
   });
 

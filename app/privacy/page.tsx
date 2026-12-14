@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import LegalDocument from '@/components/legal/LegalDocument';
-import { LEGAL_REVISION, PRIVACY_EFFECTIVE, PRIVACY_POLICY } from '@/lib/legal/texts';
+import { PRIVACY_EFFECTIVE, PRIVACY_POLICY, PRIVACY_REVISION } from '@/lib/legal/texts';
 
 export const metadata: Metadata = {
   title: '개인정보처리방침 | Readiary',
@@ -18,10 +18,10 @@ export default function PrivacyPage() {
       body={PRIVACY_POLICY}
       sibling={{ href: '/terms', label: '서비스 이용 약관' }}
       revision={{
-        announced: LEGAL_REVISION.announced,
-        effective: LEGAL_REVISION.effective,
-        changes: LEGAL_REVISION.privacyChanges,
-        previous: { href: '/privacy/2026-11-03', label: '지난 판(2026년 11월 3일 시행) 보기' },
+        announced: PRIVACY_REVISION.announced,
+        effective: PRIVACY_REVISION.effective,
+        changes: PRIVACY_REVISION.changes,
+        previous: { href: '/privacy/2026-12-13', label: '지난 판(2026년 12월 13일 시행) 보기' },
       }}
     />
   );
