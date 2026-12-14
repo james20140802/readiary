@@ -5,7 +5,6 @@ import {
   LEGAL_ANNOUNCED,
   LEGAL_REVISION,
   PRIVACY_POLICY,
-  TERMS_EFFECTIVE,
   TERMS_OF_SERVICE,
 } from '@/lib/legal/texts';
 import {
@@ -14,6 +13,7 @@ import {
   PRIVACY_2026_12_13,
   TERMS_2026_09_13,
   TERMS_2026_11_03,
+  TERMS_2026_12_13,
 } from '@/lib/legal/archive';
 
 describe('splitLegalBlocks', () => {
@@ -70,15 +70,15 @@ describe('법적 고지 본문', () => {
 
   it('개정판은 공고하고 30일 뒤 시행한다(보관이 늘어나는 변경이라 불리한 변경 기준)', () => {
     expect(LEGAL_ANNOUNCED).toBe('2026년 11월 13일');
-    expect(TERMS_EFFECTIVE).toBe('2026년 12월 13일');
+    // 12월 13일 시행판은 보관됐다(지금 판은 2026-12-15 공고 개정 — review-2026-12.test.ts)
     // 처리방침 쪽은 12월 13일 시행판으로 보관됐다(지금 판은 이용 분석 개정 — privacy-analytics.test.ts)
     expect(PRIVACY_2026_12_13).toContain(`${LEGAL_ANNOUNCED} 공고하며 2026년 12월 13일부터 시행`);
-    expect(TERMS_OF_SERVICE).toContain(`${TERMS_EFFECTIVE}부터 적용됩니다`);
+    expect(TERMS_2026_12_13).toContain('2026년 12월 13일부터 적용됩니다');
   });
 
   it('탈퇴 기능을 여는 시각과 오늘 화면 안내의 끝은 개정 시행일에 맞춘다', () => {
     expect(ACCOUNT_DELETION_EFFECTIVE_AT).toBe('2026-12-13T00:00:00+09:00');
-    expect(LEGAL_REVISION.effective).toBe(TERMS_EFFECTIVE);
+    expect(LEGAL_REVISION.effective).toBe('2026년 12월 13일');
     // 시행일 하루가 끝나는 시각(다음 날 0시 KST)
     expect(Date.parse(LEGAL_REVISION.noticeUntil) - Date.parse(ACCOUNT_DELETION_EFFECTIVE_AT)).toBe(
       24 * 60 * 60 * 1000

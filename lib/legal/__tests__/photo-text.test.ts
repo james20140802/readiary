@@ -7,15 +7,14 @@ import {
   PHOTO_TEXT_PRIVACY_EFFECTIVE,
   PHOTO_TEXT_PRIVACY_EFFECTIVE_AT,
   PRIVACY_POLICY,
-  TERMS_EFFECTIVE,
 } from '../texts';
-import { PRIVACY_2026_12_13 } from '../archive';
+import { PRIVACY_2026_12_13, TERMS_2026_12_13 } from '../archive';
 import { splitLegalBlocks } from '../blocks';
 
 describe('사진 글자 읽기 — 개인정보처리방침', () => {
   it('함께 걸려 있던 개정판(탈퇴 14일 유예)의 공고일과 시행일은 그대로다', () => {
     expect(LEGAL_ANNOUNCED).toBe('2026년 11월 13일');
-    expect(TERMS_EFFECTIVE).toBe('2026년 12월 13일');
+    expect(TERMS_2026_12_13).toContain('2026년 12월 13일부터 적용됩니다');
     expect(ACCOUNT_DELETION_EFFECTIVE_AT).toBe('2026-12-13T00:00:00+09:00');
   });
 
@@ -43,7 +42,7 @@ describe('사진 글자 읽기 — 개인정보처리방침', () => {
 
   it('Google로의 국외 전송과 거부 방법을 위탁 조항에 적는다', () => {
     expect(PRIVACY_POLICY).toMatch(
-      /7\. Google LLC\(미국[^)]*\) — 사진 속 글자 읽기\(Cloud Vision\)\./
+      /7\. Google Cloud Korea LLC[^\n]*Google LLC\(미국[^\n]*Cloud Vision — 사진 속 글자 읽기\./
     );
     expect(PRIVACY_POLICY).toContain(
       '읽는 시점에 전송되며 Google은 읽은 뒤 사진을 보관하지 않습니다.'

@@ -7,10 +7,10 @@ import { PRIVACY_REVISION } from '@/lib/legal/texts';
 
 const STORAGE_KEY = `readiary:policy-notice:${PRIVACY_REVISION.id}`;
 
-/** 한 줄 안내 문구 — 이번 개정은 처리방침만 바뀌고, 방문 통계와 이용 분석의 시행일이 다르다 */
+/** 한 줄 안내 문구 — 약관과 처리방침이 함께 바뀌고, 이용 분석 부분만 시행일이 늦다 */
 export function policyNoticeText(): string {
   const short = (date: string) => date.replace(/^\d{4}년 /, '');
-  return `개인정보처리방침이 ${short(PRIVACY_REVISION.effective)}과 ${short(PRIVACY_REVISION.laterEffective)}에 바뀌어요.`;
+  return `약관과 개인정보처리방침이 ${short(PRIVACY_REVISION.effective)}, 이용 분석 부분은 ${short(PRIVACY_REVISION.laterEffective)}에 바뀌어요.`;
 }
 
 /** 공고일부터 안내 기간(`noticeUntil`)이 끝날 때까지, 이 기기에서 닫지 않았으면 보인다 */
@@ -27,7 +27,7 @@ function readDismissed(): boolean {
 }
 
 /**
- * 개인정보처리방침 개정을 오늘 화면에서 한 줄로 알린다 — 처리방침 제11조의 "서비스 화면에 알립니다".
+ * 약관·개인정보처리방침 개정을 오늘 화면에서 한 줄로 알린다 — 처리방침 제11조의 "서비스 화면에 알립니다".
  * 서버 렌더와 어긋나지 않게 첫 그림에서는 비워 두고, 브라우저에서 날짜와 닫음 여부를 본 뒤 나타난다.
  */
 export default function PolicyNotice() {
@@ -52,7 +52,7 @@ export default function PolicyNotice() {
 
   return (
     <aside
-      aria-label="개인정보처리방침 개정 안내"
+      aria-label="약관과 개인정보처리방침 개정 안내"
       className="flex items-center gap-2 border-y border-hairline py-1 font-sans text-caption text-ink-sub"
     >
       <p className="min-w-0 flex-1 break-keep py-2">

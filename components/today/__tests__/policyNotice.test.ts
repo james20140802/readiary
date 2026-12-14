@@ -17,7 +17,9 @@ describe('shouldShowPolicyNotice — 이용 분석 개정 안내는 PostHog 시�
     expect(shouldShowPolicyNotice(at('2026-12-16T09:00:00+09:00'), true)).toBe(false);
   });
 
-  it('약관은 바뀌지 않았으므로 처리방침만 말하고, 두 시행일을 모두 밝힌다', () => {
-    expect(policyNoticeText()).toBe('개인정보처리방침이 12월 22일과 1월 14일에 바뀌어요.');
+  it('약관과 처리방침을 함께 말하고, 두 시행일을 모두 밝힌다', () => {
+    expect(policyNoticeText()).toBe(
+      '약관과 개인정보처리방침이 12월 22일, 이용 분석 부분은 1월 14일에 바뀌어요.'
+    );
   });
 });
