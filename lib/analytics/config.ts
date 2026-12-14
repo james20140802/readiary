@@ -3,11 +3,8 @@
  * 시행 시각은 lib/legal/texts.ts의 `ANALYTICS_EFFECTIVE_AT`과 같은 값을 환경변수로 둔다.
  */
 
-type AnalyticsEnv = {
-  VERCEL_ENV?: string;
-  NEXT_PUBLIC_POSTHOG_KEY?: string;
-  ANALYTICS_EFFECTIVE_AT?: string;
-};
+/** `VERCEL_ENV`, `NEXT_PUBLIC_POSTHOG_KEY`, `ANALYTICS_EFFECTIVE_AT`을 읽는다 */
+type AnalyticsEnv = Record<string, string | undefined>;
 
 export function analyticsActive(
   env: AnalyticsEnv = process.env,
