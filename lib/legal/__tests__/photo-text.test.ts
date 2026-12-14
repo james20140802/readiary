@@ -42,7 +42,9 @@ describe('사진 글자 읽기 — 개인정보처리방침', () => {
   });
 
   it('Google로의 국외 전송과 거부 방법을 위탁 조항에 적는다', () => {
-    expect(PRIVACY_POLICY).toContain('7. Google LLC(미국) — 사진 속 글자 읽기(Cloud Vision).');
+    expect(PRIVACY_POLICY).toMatch(
+      /7\. Google LLC\(미국[^)]*\) — 사진 속 글자 읽기\(Cloud Vision\)\./
+    );
     expect(PRIVACY_POLICY).toContain(
       '읽는 시점에 전송되며 Google은 읽은 뒤 사진을 보관하지 않습니다.'
     );

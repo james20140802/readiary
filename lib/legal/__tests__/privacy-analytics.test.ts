@@ -27,7 +27,7 @@ function article(n: number): string {
 
 describe('이용 분석 개정(2026-12-15 공고)', () => {
   it('위탁 목록에 PostHog와 EU 서버를 적는다', () => {
-    expect(article(5)).toMatch(/PostHog, Inc\.\(미국\)[^\n]*이용 분석[^\n]*유럽연합\(독일\)/);
+    expect(article(5)).toMatch(/PostHog, Inc\.\(미국[^\n]*이용 분석[^\n]*유럽연합\(독일\)/);
   });
 
   it('Vercel 항목에 쿠키 없는 방문 통계를 적는다', () => {
@@ -91,5 +91,41 @@ describe('이용 분석 개정(2026-12-15 공고)', () => {
     );
     expect(PRIVACY_2026_12_13).not.toContain('PostHog');
     expect(PRIVACY_2026_12_13).not.toContain('${');
+  });
+
+  it('분석은 계약 이행이 아니라 정당한 이익(제15조 제1항 제6호)으로 처리한다고 밝힌다', () => {
+    expect(article(2)).toContain('제15조 제1항 제6호');
+    expect(article(2)).toContain('제7조의 방법으로 언제든 끌 수');
+  });
+
+  it('보관은 이벤트 1년과 탈퇴 때까지 남는 분석 식별자·속성을 나눠 적는다', () => {
+    const art3 = article(3);
+    expect(art3).toContain('1년이 지나면 지워집니다');
+    expect(art3).toContain('분석 식별자와 그에 붙은');
+    expect(art3).toContain('탈퇴로 계정을 지울 때');
+  });
+
+  it('국외 이전의 근거와 거부 방법·절차·효과를 밝힌다(시행령 제31조 제1항 제2호)', () => {
+    const art5 = article(5);
+    expect(art5).toContain('제28조의8 제1항 제3호');
+    expect(art5).toContain('거부해도');
+    expect(art5).toContain('탈퇴를 신청');
+  });
+
+  it('PostHog 항목에 연락처, EU 동등성 인정, 미국에서의 조회 가능성을 적는다', () => {
+    const line = article(5)
+      .split('\n')
+      .find((l) => l.includes('PostHog, Inc.'));
+    expect(line).toContain('privacy@posthog.com');
+    expect(line).toContain('동등한 보호 수준');
+    expect(line).toContain('미국에서 조회');
+  });
+
+  it('국외 사업자 항목마다 연락처가 있다', () => {
+    const lines = article(5)
+      .split('\n')
+      .filter((l) => /^\d+\. /.test(l) && !l.includes('Kakao'));
+    expect(lines.length).toBeGreaterThanOrEqual(7);
+    for (const l of lines) expect(l).toContain('연락처');
   });
 });
