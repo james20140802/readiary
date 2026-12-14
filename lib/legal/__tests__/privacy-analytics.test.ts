@@ -128,4 +128,13 @@ describe('이용 분석 개정(2026-12-15 공고)', () => {
     expect(lines.length).toBeGreaterThanOrEqual(7);
     for (const l of lines) expect(l).toContain('연락처');
   });
+
+  it('위탁 사업자는 계약 상대방 법인 이름으로 적는다(각 사 약관·DPA 확인, 2026-12-15)', () => {
+    const art5 = article(5);
+    expect(art5).toContain('Supabase Pte. Ltd.(싱가포르');
+    expect(art5).not.toContain('Supabase, Inc.');
+    expect(art5).toContain('Plus Five Five, Inc.(미국, 서비스명 Resend');
+    expect(art5).toContain('privacy@resend.com');
+    expect(art5).not.toContain('Resend, Inc.');
+  });
 });
