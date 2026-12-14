@@ -7,9 +7,10 @@ import { PRIVACY_REVISION } from '@/lib/legal/texts';
 
 const STORAGE_KEY = `readiary:policy-notice:${PRIVACY_REVISION.id}`;
 
-/** 한 줄 안내 문구 — 이번 개정은 처리방침만 바뀌었다 */
+/** 한 줄 안내 문구 — 이번 개정은 처리방침만 바뀌고, 방문 통계와 이용 분석의 시행일이 다르다 */
 export function policyNoticeText(): string {
-  return `개인정보처리방침이 ${PRIVACY_REVISION.effective.replace(/^\d{4}년 /, '')}부터 바뀌어요.`;
+  const short = (date: string) => date.replace(/^\d{4}년 /, '');
+  return `개인정보처리방침이 ${short(PRIVACY_REVISION.effective)}과 ${short(PRIVACY_REVISION.laterEffective)}에 바뀌어요.`;
 }
 
 /** 공고일부터 안내 기간(`noticeUntil`)이 끝날 때까지, 이 기기에서 닫지 않았으면 보인다 */

@@ -25,7 +25,7 @@ function article(n: number): string {
   return PRIVACY_POLICY.split(`제${n}조 (`)[1].split(`제${n + 1}조 (`)[0];
 }
 
-describe('이용 분석 개정(2026-12-14 공고)', () => {
+describe('이용 분석 개정(2026-12-15 공고)', () => {
   it('위탁 목록에 PostHog와 EU 서버를 적는다', () => {
     expect(article(5)).toMatch(/PostHog, Inc\.\(미국\)[^\n]*이용 분석[^\n]*유럽연합\(독일\)/);
   });
@@ -35,7 +35,9 @@ describe('이용 분석 개정(2026-12-14 공고)', () => {
       .split('\n')
       .find((line) => line.includes('Vercel Inc.'));
     expect(vercel).toContain('방문 통계');
-    expect(vercel).toContain('쿠키나 식별자 없이');
+    expect(vercel).toContain('쿠키나 브라우저에 저장하는 식별자 없이');
+    expect(PRIVACY_POLICY).not.toContain('쿠키나 식별자 없이');
+    expect(vercel).toContain('닉네임');
   });
 
   it('제7조가 분석 식별자와 거부 방법을 알리고, 광고 추적은 하지 않는다고 밝힌다', () => {
@@ -51,6 +53,10 @@ describe('이용 분석 개정(2026-12-14 공고)', () => {
     expect(article(1)).toContain('기록 본문');
     expect(article(2)).toContain('이용 흐름');
     expect(article(3)).toContain('PostHog');
+  });
+
+  it('공고일은 2026년 12월 15일이다', () => {
+    expect(ANALYTICS_PRIVACY_ANNOUNCED).toBe('2026년 12월 15일');
   });
 
   it('방문 통계는 공고 7일 뒤, PostHog는 30일 뒤 KST 자정에 시행한다', () => {
