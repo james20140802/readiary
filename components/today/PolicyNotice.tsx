@@ -3,13 +3,19 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { X } from 'lucide-react';
-import { LEGAL_REVISION } from '@/lib/legal/texts';
+import { PRIVACY_REVISION } from '@/lib/legal/texts';
 
-const STORAGE_KEY = `readiary:policy-notice:${LEGAL_REVISION.id}`;
+const STORAGE_KEY = `readiary:policy-notice:${PRIVACY_REVISION.id}`;
 
-/** 공고일부터 시행일 하루가 끝날 때까지, 이 기기에서 닫지 않았으면 보인다 */
+/** 한 줄 안내 문구 — 약관과 처리방침이 함께 바뀌고, 이용 분석 부분만 시행일이 늦다 */
+export function policyNoticeText(): string {
+  const short = (date: string) => date.replace(/^\d{4}년 /, '');
+  return `약관과 개인정보처리방침이 ${short(PRIVACY_REVISION.effective)}, 이용 분석 부분은 ${short(PRIVACY_REVISION.laterEffective)}에 바뀌어요.`;
+}
+
+/** 공고일부터 안내 기간(`noticeUntil`)이 끝날 때까지, 이 기기에서 닫지 않았으면 보인다 */
 export function shouldShowPolicyNotice(now: number, dismissed: boolean): boolean {
-  return !dismissed && now < Date.parse(LEGAL_REVISION.noticeUntil);
+  return !dismissed && now < Date.parse(PRIVACY_REVISION.noticeUntil);
 }
 
 function readDismissed(): boolean {
@@ -50,7 +56,7 @@ export default function PolicyNotice() {
       className="flex items-center gap-2 border-y border-hairline py-1 font-sans text-caption text-ink-sub"
     >
       <p className="min-w-0 flex-1 break-keep py-2">
-        약관과 개인정보처리방침이 {LEGAL_REVISION.effective.replace(/^\d{4}년 /, '')}부터 바뀌어요.{' '}
+        {policyNoticeText()}{' '}
         <Link
           href="/privacy"
           className="whitespace-nowrap rounded-sm text-ink underline underline-offset-[3px] hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"

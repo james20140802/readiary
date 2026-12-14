@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import LegalDocument from '@/components/legal/LegalDocument';
-import { LEGAL_REVISION, TERMS_EFFECTIVE, TERMS_OF_SERVICE } from '@/lib/legal/texts';
+import { TERMS_EFFECTIVE, TERMS_OF_SERVICE, TERMS_REVISION } from '@/lib/legal/texts';
+import { termsRevisionVisible } from '@/lib/legal/revision';
 
 export const metadata: Metadata = {
   title: '서비스 이용 약관 | Readiary',
@@ -16,12 +17,16 @@ export default function TermsPage() {
       effective={`${TERMS_EFFECTIVE} 시행`}
       body={TERMS_OF_SERVICE}
       sibling={{ href: '/privacy', label: '개인정보처리방침' }}
-      revision={{
-        announced: LEGAL_REVISION.announced,
-        effective: LEGAL_REVISION.effective,
-        changes: LEGAL_REVISION.termsChanges,
-        previous: { href: '/terms/2026-11-03', label: '지난 판(2026년 11월 3일 시행) 보기' },
-      }}
+      revision={
+        termsRevisionVisible()
+          ? {
+              announced: TERMS_REVISION.announced,
+              effective: TERMS_REVISION.effective,
+              changes: TERMS_REVISION.changes,
+              previous: { href: '/terms/2026-12-13', label: '지난 판(2026년 12월 13일 시행) 보기' },
+            }
+          : undefined
+      }
     />
   );
 }
