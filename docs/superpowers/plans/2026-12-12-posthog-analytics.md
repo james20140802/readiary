@@ -19,7 +19,7 @@
 - autocapture, 세션 녹화, 히트맵, 설문, 기능 플래그, 자동 `$pageview`·`$pageleave`는 끈다.
 - 브라우저 저장은 `persistence: 'localStorage'`만 쓴다. 쿠키를 만들지 않는다.
 - 분석이 실패해도 서비스 기능은 그대로 동작한다. 서버 전송은 응답을 막지 않는다(`after()`).
-- 처리방침 시행일은 공고일 + 30일이다(방침 제11조: 수집 항목이 늘어나는 불리한 변경). 공고일은 개정 PR이 프로덕션에 배포된 날이며, 현재 진행 중인 개정(2026-12-13 시행)이 지난 뒤여야 한다.
+- 처리방침 개정은 한 번 공고하고 시행일을 둘로 나눈다: Vercel 방문 통계는 공고일 + 7일, PostHog는 공고일 + 30일(방침 제11조: 수집 항목이 늘어나는 불리한 변경). 공고일은 PR 1이 프로덕션에 배포된 날이다. 초안 값: 공고 2026-12-14, Vercel 시행 2026-12-21, PostHog 시행 2027-01-13.
 - 사용자 문구는 행동과 결과를 말한다. 설정 스위치 이름: "이용 분석 보내지 않기".
 - 운영자 계정 이메일·UUID·분석 ID는 저장소·PR·로그에 남기지 않는다.
 
@@ -33,7 +33,7 @@
 
 ---
 
-## PR 1: 처리방침 개정 공고
+## PR 1: 처리방침 개정 공고 + Vercel 방문 통계 (Task 1, Task 2, Task 2b)
 
 ### Task 1: 처리방침 개정판과 운영 문서
 
@@ -88,7 +88,9 @@ Expected: FAIL (`ANALYTICS_EFFECTIVE_AT` 없음)
   - 제3조에 항 추가: 분석 이용 기록은 PostHog에 수집일로부터 보관 기간(PostHog 무료 요금제 1년) 동안 두고, 탈퇴로 계정을 지울 때 분석 식별자와 이용 기록 삭제를 요청한다는 문장.
   - 제5조에 8호 추가: `PostHog, Inc.(미국) — 서비스 이용 분석. 무작위 분석 식별자, 이용 기록, 처음 들어온 경로, 기기·브라우저 정보. 서버는 유럽연합(독일)에 있으며 IP 주소는 저장하지 않습니다. 이용 시점에 전송됩니다.`
   - 제7조 1항을 "인증 세션 쿠키와, 이용 분석을 위해 브라우저 저장소(localStorage)에 두는 무작위 식별자를 사용합니다. 광고나 광고 목적의 행태 추적에는 쓰지 않습니다."로 바꾸고, 새 항을 추가한다: 설정의 "이용 분석 보내지 않기"로 끌 수 있으며 끈 설정은 계정에 저장돼 다른 기기에서도 지켜진다는 것, 로그인 전에는 브라우저의 추적 방지(Do Not Track·Global Privacy Control) 신호를 보내거나 사이트 데이터를 지워 거부할 수 있다는 것, 꺼도 서비스 이용에 제한이 없다는 것.
-  - 부칙에 한 줄 추가: 이용 분석에 관한 내용은 `ANALYTICS_PRIVACY_ANNOUNCED` 공고, `ANALYTICS_PRIVACY_EFFECTIVE` 시행.
+  - 제5조 3호(Vercel)에 추가: 쿠키나 식별자 없이 화면별 방문 수·이전 사이트 도메인·광고 캠페인 표시·기기·브라우저·국가를 집계하는 방문 통계(Web Analytics). 제7조에 로그인 전후 모두 추적 방지 신호를 따른다고 적는다.
+  - 부칙에 두 줄 추가: 방문 통계에 관한 내용은 `ANALYTICS_PRIVACY_ANNOUNCED` 공고, `VERCEL_ANALYTICS_PRIVACY_EFFECTIVE` 시행. 이용 분석(PostHog)에 관한 내용은 같은 날 공고, `ANALYTICS_PRIVACY_EFFECTIVE` 시행.
+  - 추가 상수: `VERCEL_ANALYTICS_PRIVACY_EFFECTIVE`(한글), `VERCEL_ANALYTICS_EFFECTIVE_AT`(ISO). 테스트에 `VERCEL_ANALYTICS_EFFECTIVE_AT - 공고일 = 7일`을 더한다.
   - 개정 안내(`/privacy` 위 안내와 오늘 화면의 한 줄 안내)는 기존 `LEGAL_REVISION` 소비처를 읽고, 약관에는 바뀐 것이 없게 처리방침에만 띄운다. 오늘 화면 안내 기간은 공고일부터 시행일 하루가 끝날 때까지다.
 
 - [ ] **Step 4: 운영 문서 작성** `docs/operations/product-analytics.md`: 이벤트·속성 허용 목록(설계 문서 표 그대로), 켜는 조건과 환경변수 표(`NEXT_PUBLIC_POSTHOG_KEY`, `POSTHOG_PERSONAL_API_KEY`, `POSTHOG_PROJECT_ID`, `ANALYTICS_EFFECTIVE_AT`), 끄는 절차(키 제거 후 재배포), 운영자 제외 방법(PostHog 코호트, 목록은 저장소 밖), 계정 삭제 연동, PostHog 조직이 ArcHive와 분리돼 있다는 사실, 법적 근거 메모(개인정보 보호법 제30조, 같은 법 시행령 제31조의 자동 수집 장치 기재 사항, 법률 자문 아님).
@@ -109,9 +111,7 @@ PR 1은 운영자가 문안을 검토한 뒤 머지·배포한다. 배포한 날
 
 ---
 
-## PR 2: 연동 코드 (PR 1 공고 기간에 진행, 시행 전 머지 가능)
-
-### Task 2: 분석 핵심 모듈(허용 목록·정규화·켜짐 판정)
+### Task 2: 분석 핵심 모듈(허용 목록·정규화·켜짐 판정) — PR 1에 포함
 
 **Files:**
 
@@ -157,6 +157,29 @@ expect(analyticsActive({ VERCEL_ENV: 'production', NEXT_PUBLIC_POSTHOG_KEY: 'k',
 - [ ] **Step 3: 구현** — `screenName`은 라우트 패턴 표(정규식 → 이름)를 위에서부터 맞춘다. `config.ts`는 `lib/email/server.ts`의 `emailConsentAvailable`과 같은 모양이다.
 - [ ] **Step 4: 통과 확인** — Run: `npx vitest run lib/analytics` / Expected: PASS
 - [ ] **Step 5: 커밋** — `git commit -m "feat: 분석 이벤트 허용 목록과 주소 정규화를 둔다"`
+
+### Task 2b: Vercel Web Analytics 연결 — PR 1에 포함
+
+**Files:**
+
+- Create: `components/analytics/VercelAnalytics.tsx`
+- Modify: `app/layout.tsx`
+- Test: `lib/analytics/__tests__/vercel.test.ts`
+
+**Interfaces:**
+
+- Consumes: `scrubUrl` (Task 2), `VERCEL_ANALYTICS_EFFECTIVE_AT` (Task 1)
+- Produces: `vercelAnalyticsBeforeSend(event: { url: string }, nav?: { doNotTrack?: string | null; globalPrivacyControl?: boolean }): { url: string } | null` in `lib/analytics/vercel.ts` — 추적 방지 신호(`doNotTrack === '1'` 또는 GPC)면 `null`, 아니면 `url`을 `scrubUrl`로 바꾼다.
+- `VercelAnalytics`(client): `@vercel/analytics/next`의 `<Analytics beforeSend={...} />`를 감싼다. `app/layout.tsx`는 요청 시각이 `VERCEL_ANALYTICS_EFFECTIVE_AT` 이후이고 `process.env.VERCEL_ENV === 'production'`일 때만 렌더한다.
+
+- [ ] **Step 1: 실패 테스트** — `/entry/8f1c?q=x&utm_source=t` → `/entry/[id]?utm_source=t`, DNT `'1'` → `null`, GPC → `null`.
+- [ ] **Step 2: 실패 확인** — Run: `npx vitest run lib/analytics/__tests__/vercel.test.ts` / Expected: FAIL
+- [ ] **Step 3: `npm install @vercel/analytics` 후 구현**
+- [ ] **Step 4: 통과 확인** — Run: `npm test && npm run lint && npm run build`
+- [ ] **Step 5: 커밋** — `git commit -m "feat: 시행일부터 쿠키 없는 방문 통계를 켠다"`
+- [ ] **운영자**: PR 1 배포 뒤 Vercel 대시보드 → readiary → Analytics에서 Web Analytics를 켠다. 시행일 뒤 MCP `count_pageviews`로 수신을 확인한다.
+
+## PR 2: 연동 코드 (PR 1 공고 기간에 진행, PostHog 시행 전 머지 가능)
 
 ### Task 3: `analytics_settings`·삭제 대기 테이블
 
