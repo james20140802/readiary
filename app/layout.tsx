@@ -4,9 +4,11 @@ import type { Metadata, Viewport } from 'next';
 import { headers } from 'next/headers';
 import './globals.css';
 import AppShell from '@/components/AppShell';
+import VercelAnalytics from '@/components/analytics/VercelAnalytics';
 import MotionProvider from '@/components/MotionProvider';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { noFocusZoom } from '@/lib/browser/viewport';
+import { vercelAnalyticsActive } from '@/lib/analytics/vercel';
 import { maruBuri, pretendard } from './fonts';
 
 export const metadata: Metadata = {
@@ -72,6 +74,8 @@ export default async function RootLayout({
             {children}
           </AppShell>
         </MotionProvider>
+        {/* 쿠키 없는 방문 통계 — 처리방침 시행 시각(12월 21일) 이후 프로덕션에서만 싣는다 */}
+        {vercelAnalyticsActive(process.env.VERCEL_ENV) && <VercelAnalytics />}
       </body>
     </html>
   );
