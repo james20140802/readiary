@@ -78,4 +78,16 @@ $$;
 revoke all on function public.enqueue_analytics_deletion(uuid) from public, anon, authenticated;
 grant execute on function public.enqueue_analytics_deletion(uuid) to service_role;
 
+-- 서버가 사용자 id로 식별자와 끄기 여부를 읽는다. ensure와 같이 탈퇴 유예 중이면 끈 것으로 돌려주고, 행은 만들지 않는다.
+create function public.get_analytics_identity_for(p_user uuid)
+returns table (analytics_id uuid, opted_out boolean)
+language sql stable security definer set search_path = '' as $$
+  select s.analytics_id,
+         s.opted_out or exists (select 1 from public.account_deletions d where d.user_id = p_user)
+  from public.analytics_settings s
+  where s.user_id = p_user;
+$$;
+revoke all on function public.get_analytics_identity_for(uuid) from public, anon, authenticated;
+grant execute on function public.get_analytics_identity_for(uuid) to service_role;
+
 commit;

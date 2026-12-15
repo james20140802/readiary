@@ -74,6 +74,10 @@ begin
     perform public.enqueue_analytics_deletion(t.id(1));
     raise exception 'enqueue must fail for authenticated';
   exception when insufficient_privilege then null; end;
+  begin
+    perform public.get_analytics_identity_for(t.id(1));
+    raise exception 'get_analytics_identity_for must fail for authenticated';
+  exception when insufficient_privilege then null; end;
 end;
 $$;
 reset role;
@@ -84,11 +88,16 @@ begin
     perform public.ensure_analytics_settings();
     raise exception 'anon ensure must fail';
   exception when insufficient_privilege then null; end;
+  begin
+    perform public.get_analytics_identity_for(t.id(1));
+    raise exception 'anon get_analytics_identity_for must fail';
+  exception when insufficient_privilege then null; end;
 end;
 $$;
 reset role;
 
 -- 끄기 설정.
+set role authenticated;
 do $$
 begin
   perform t.as_user(t.id(1));
@@ -103,7 +112,10 @@ begin
 end;
 $$;
 
+reset role;
+
 -- 로그인하지 않으면 거부한다.
+set role authenticated;
 do $$
 begin
   perform set_config('request.jwt.claims', '', false);
@@ -122,6 +134,8 @@ begin
 end;
 $$;
 
+reset role;
+
 -- 탈퇴 유예 중이면 저장된 값과 상관없이 끈 것으로 돌려준다. 복구하면 원래 값이다.
 do $$
 declare v uuid;
@@ -129,13 +143,27 @@ begin
   perform t.as_user(t.id(7));
   select analytics_id into v from public.ensure_analytics_settings();
   if (select opted_out from public.ensure_analytics_settings()) then raise exception 'G active must be opted in'; end if;
+  reset role;
   insert into public.account_deletions (user_id, purge_after) values (t.id(7), now() + interval '14 days');
+  -- 서버용 읽기도 같은 결과: 유예 중이면 끔, 행이 없으면 만들지 않고 0행.
+  if not (select opted_out from public.get_analytics_identity_for(t.id(7))) then raise exception 'for: G pending must be opted out'; end if;
+  if exists (select 1 from public.get_analytics_identity_for(t.id(2)) where opted_out) then raise exception 'for: B must be opted in'; end if;
+  if exists (select 1 from public.get_analytics_identity_for(t.id(5))) then raise exception 'for: no row must return nothing'; end if;
+  if exists (select 1 from public.analytics_settings where user_id = t.id(5)) then raise exception 'for: must not create row'; end if;
+  set role authenticated;
+  perform t.as_user(t.id(7));
   if not (select opted_out from public.ensure_analytics_settings()) then raise exception 'G pending must be opted out'; end if;
   if (select analytics_id from public.ensure_analytics_settings()) <> v then raise exception 'G id must stay'; end if;
+  reset role;
   delete from public.account_deletions where user_id = t.id(7);
+  if not (select opted_out from public.get_analytics_identity_for(t.id(7))) is false then raise exception 'for: G restored must be opted in'; end if;
+  set role authenticated;
+  perform t.as_user(t.id(7));
   if (select opted_out from public.ensure_analytics_settings()) then raise exception 'G restored must be opted in'; end if;
 end;
 $$;
+
+reset role;
 
 -- 삭제 대기: 중복은 무시하고, 행이 없으면 아무것도 안 하며, 사용자가 지워져도 큐 행이 남는다.
 do $$
