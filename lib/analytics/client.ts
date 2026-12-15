@@ -20,7 +20,7 @@ export interface PostHogLike {
   init(key: string, config: Partial<PostHogConfig>): unknown;
   capture(event: string, properties?: Properties): unknown;
   identify(id: string, set?: Properties, setOnce?: Properties): void;
-  reset(): void;
+  reset(resetDeviceId?: boolean): void;
   opt_in_capturing(options?: { captureEventName?: string | null | false }): void;
   opt_out_capturing(): void;
   get_distinct_id(): string;
@@ -72,6 +72,9 @@ const ALLOWED_EVENTS = new Set([...BROWSER_EVENT_NAMES, '$identify', '$set']);
 /** 광고 클릭 식별자·UTM 나머지 — 처리방침상 UTM 세 개만 남긴다 */
 const DROPPED_KEYS = new Set([
   '$ip',
+  // posthog-js가 fbclid로 만드는 메타 광고 쿠키 값
+  '$fbc',
+  '$fbp',
   'title',
   '$title',
   'utm_content',
@@ -199,6 +202,11 @@ function safely<T>(fn: () => T, fallback: T): T {
 
 export interface AnalyticsClient {
   start(loggedIn: boolean): Promise<void>;
+  /**
+   * 로그인 상태를 맞춘다 — 서버 prop과 onAuthStateChange가 함께 부른다. 같은 상태(같은 계정)면 아무것도 하지 않고,
+   * 바뀌었으면 그 자리에서(동기) 보내기를 멈춘 뒤 새 흐름을 시작한다.
+   */
+  sync(loggedIn: boolean, userId?: string | null): Promise<void>;
   track(event: BrowserEvent): void;
   reset(): void;
   setOptOut(optedOut: boolean): Promise<void>;
@@ -212,7 +220,24 @@ export function createAnalyticsClient(deps: AnalyticsDeps): AnalyticsClient {
   /** 로그인 상태가 바뀌거나 reset되면 진행 중인 흐름을 버린다 */
   let generation = 0;
 
-  const enabled = () => deps.config !== null && !deps.gpc;
+  /** 마지막으로 시작한 로그인 상태 — 같은 상태의 중복 시작을 막는다 */
+  let current: { loggedIn: boolean; userId: string | null } | null = null;
+
+  /**
+   * localStorage를 못 쓰면 posthog-js가 쿠키로 저장하므로 아예 시작하지 않는다(처리방침: 쿠키 없이).
+   */
+  const storageUsable = () =>
+    safely(() => {
+      if (!deps.storage) return false;
+      deps.storage.setItem('ra:probe', '1');
+      deps.storage.removeItem('ra:probe');
+      return true;
+    }, false);
+
+  const enabled = () => deps.config !== null && !deps.gpc && storageUsable();
+
+  /** posthog 호출이 로그아웃·설정 흐름을 깨지 않게 한다 */
+  const resetInstance = (instance: PostHogLike) => safely(() => instance.reset(true), undefined);
 
   function load(): Promise<PostHogLike | null> {
     if (!deps.config) return Promise.resolve(null);
@@ -232,6 +257,15 @@ export function createAnalyticsClient(deps: AnalyticsDeps): AnalyticsClient {
           advanced_disable_flags: true,
           respect_dnt: true,
           opt_out_capturing_by_default: true,
+          // 원격 설정이 켜더라도 확장(히트맵·성능·오류·죽은 클릭·대화·투어·실험)을 싣지 않는다
+          enable_heatmaps: false,
+          capture_heatmaps: false,
+          capture_performance: false,
+          capture_exceptions: false,
+          capture_dead_clicks: false,
+          disable_conversations: true,
+          disable_product_tours: true,
+          disable_web_experiments: true,
           before_send: (cr) => scrubCapture(cr, deps.location.host),
         });
         ph = instance;
@@ -265,7 +299,7 @@ export function createAnalyticsClient(deps: AnalyticsDeps): AnalyticsClient {
     if (run !== generation) return false;
     // 다른 독자로 식별된 브라우저 — opt-in 전에 끊는다(reset은 동의 상태도 되돌린다)
     if (instance._isIdentified() && instance.get_distinct_id() !== identity.analyticsId) {
-      instance.reset();
+      resetInstance(instance);
     }
     // $identify(익명 기록 잇기)도 opt-out 중에는 버려지므로 opt-in을 먼저 한다
     instance.opt_in_capturing({ captureEventName: false });
@@ -277,7 +311,7 @@ export function createAnalyticsClient(deps: AnalyticsDeps): AnalyticsClient {
   }
 
   function runAnonymous(instance: PostHogLike) {
-    if (instance._isIdentified()) instance.reset();
+    if (instance._isIdentified()) resetInstance(instance);
     instance.opt_in_capturing({ captureEventName: false });
     capturing = true;
     const anonymousId = instance.get_distinct_id();
@@ -292,10 +326,15 @@ export function createAnalyticsClient(deps: AnalyticsDeps): AnalyticsClient {
     safely(() => deps.storage?.setItem(FIRST_TOUCH_KEY, anonymousId), undefined);
   }
 
-  async function start(loggedIn: boolean, openEvents = true): Promise<void> {
+  async function start(
+    loggedIn: boolean,
+    openEvents = true,
+    userId: string | null = null
+  ): Promise<void> {
+    capturing = false;
     if (!enabled()) return;
     const run = ++generation;
-    capturing = false;
+    current = { loggedIn, userId };
     const entry = openEvents ? readNotificationEntry(deps.location.href) : null;
     if (entry) safely(() => deps.replaceUrl(entry.url), undefined);
     const instance = await load();
@@ -310,11 +349,21 @@ export function createAnalyticsClient(deps: AnalyticsDeps): AnalyticsClient {
 
   return {
     start: (loggedIn) => start(loggedIn),
+    sync(loggedIn, userId) {
+      if (current && current.loggedIn === loggedIn) {
+        const sameUser = !userId || !current.userId || current.userId === userId;
+        if (sameUser) {
+          if (userId) current.userId = userId;
+          return Promise.resolve();
+        }
+      }
+      return start(loggedIn, true, userId ?? null);
+    },
     track: send,
     reset() {
       generation += 1;
       capturing = false;
-      ph?.reset();
+      if (ph) resetInstance(ph);
       safely(() => deps.storage?.removeItem(APP_OPENED_KEY), undefined);
     },
     async setOptOut(optedOut) {
@@ -325,7 +374,7 @@ export function createAnalyticsClient(deps: AnalyticsDeps): AnalyticsClient {
         ph.opt_out_capturing();
         return;
       }
-      await start(true, false);
+      await start(true, false, current?.userId ?? null);
     },
   };
 }
@@ -382,9 +431,16 @@ function client(): AnalyticsClient | null {
   return browserClient;
 }
 
-/** 루트 레이아웃의 AnalyticsProvider가 로그인 상태가 정해질 때마다 부른다 */
-export function startAnalytics(loggedIn: boolean): void {
-  void client()?.start(loggedIn);
+/**
+ * AnalyticsProvider가 로그인 상태가 정해지거나 바뀔 때마다 부른다(서버 prop과 onAuthStateChange 둘 다).
+ * 같은 상태면 아무것도 하지 않는다.
+ */
+export function syncAnalyticsLogin(loggedIn: boolean, userId?: string | null): void {
+  safely(() => {
+    client()
+      ?.sync(loggedIn, userId)
+      .catch(() => {});
+  }, undefined);
 }
 
 /** 브라우저 이벤트 — 초기화·확인 전이면 큐에 넣지 않고 버린다 */
@@ -394,10 +450,12 @@ export function track(event: BrowserEvent): void {
 
 /** 로그아웃 직전에 부른다 — 식별을 끊고 하루 한 번 기록을 지운다 */
 export function resetAnalytics(): void {
-  client()?.reset();
+  safely(() => client()?.reset(), undefined);
 }
 
 /** 설정의 "이용 분석 보내지 않기"를 DB에 저장한 뒤 이 기기에 바로 적용한다. 초기화 전이면 아무것도 하지 않는다 */
 export function setAnalyticsOptOut(optedOut: boolean): void {
-  void browserClient?.setOptOut(optedOut);
+  safely(() => {
+    browserClient?.setOptOut(optedOut).catch(() => {});
+  }, undefined);
 }

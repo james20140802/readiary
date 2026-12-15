@@ -28,7 +28,7 @@ function fakePostHog(initial: { distinctId?: string; identified?: boolean } = {}
       distinctId = id;
       identified = true;
     }),
-    reset: vi.fn(() => {
+    reset: vi.fn<(resetDeviceId?: boolean) => void>(() => {
       calls.push('reset');
       anonCount += 1;
       distinctId = `anon-${anonCount}`;
@@ -337,6 +337,14 @@ describe('gates', () => {
       advanced_disable_flags: true,
       respect_dnt: true,
       opt_out_capturing_by_default: true,
+      enable_heatmaps: false,
+      capture_heatmaps: false,
+      capture_performance: false,
+      capture_exceptions: false,
+      capture_dead_clicks: false,
+      disable_conversations: true,
+      disable_product_tours: true,
+      disable_web_experiments: true,
     });
     expect(typeof options.before_send).toBe('function');
   });
@@ -363,7 +371,10 @@ describe('scrubCapture (before_send)', () => {
           $session_entry_referrer: '$direct',
           title: '내 책',
           gclid: 'click',
+          $fbc: 'fb.1.123.click',
+          $fbp: 'fb.1.123.456',
         },
+        $set: { $fbc: 'fb.1.123.click', $fbp: 'fb.1.123.456' },
         $set_once: {
           $initial_current_url: 'https://www.readiary.net/books/42',
           $initial_referrer: 'https://www.readiary.net/today',
@@ -380,6 +391,7 @@ describe('scrubCapture (before_send)', () => {
       $session_entry_pathname: 'other',
       $session_entry_referrer: '$direct',
     });
+    expect(out?.$set).toEqual({});
     expect(out?.$set_once).toEqual({
       $initial_current_url: 'https://www.readiary.net/books/[id]',
       $initial_referrer: '$direct',
@@ -423,5 +435,81 @@ describe('derived values', () => {
     expect(deviceTypeOf(androidPhone, 5)).toBe('mobile');
     expect(deviceTypeOf(androidTab, 5)).toBe('tablet');
     expect(deviceTypeOf(win, 0)).toBe('desktop');
+  });
+});
+
+describe('fix round 1', () => {
+  it('client-side login: stops capturing at once and identifies only after ensure', async () => {
+    let answer!: (v: { analyticsId: string; optedOut: boolean }) => void;
+    const { ph, client } = setup({
+      ensureSettings: () => new Promise((r) => (answer = r)),
+    });
+    await client.sync(false);
+    client.track({ name: 'landing_viewed' });
+    expect(ph.capture).toHaveBeenCalledWith('landing_viewed', {});
+
+    const login = client.sync(true, 'user-1');
+    client.track({ name: 'recall_card_opened' });
+    await flush();
+    client.track({ name: 'recall_card_opened' });
+    expect(ph.capture).not.toHaveBeenCalledWith('recall_card_opened', expect.anything());
+    expect(ph.identify).not.toHaveBeenCalled();
+
+    answer({ analyticsId: 'Y', optedOut: false });
+    await login;
+    expect(ph.identify).toHaveBeenCalledWith('Y', {}, { signup_month: '2026-12' });
+    client.track({ name: 'recall_card_opened' });
+    expect(ph.capture).toHaveBeenCalledWith('recall_card_opened', {});
+  });
+
+  it('dedupes the same state from prop and INITIAL_SESSION, restarts on account change', async () => {
+    const ensure = vi.fn(async () => ({ analyticsId: 'Y', optedOut: false }));
+    const { client } = setup({ ensureSettings: ensure });
+    await client.sync(true);
+    await client.sync(true, 'user-1');
+    await client.sync(true, 'user-1');
+    expect(ensure).toHaveBeenCalledTimes(1);
+    await client.sync(true, 'user-2');
+    expect(ensure).toHaveBeenCalledTimes(2);
+    await client.sync(false);
+    await client.sync(false);
+    expect(ensure).toHaveBeenCalledTimes(2);
+  });
+
+  it('reset never throws into logout paths', async () => {
+    const { ph, storage, client } = setup();
+    await client.start(true);
+    ph.reset.mockImplementation(() => {
+      throw new Error('boom');
+    });
+    expect(() => client.reset()).not.toThrow();
+    expect(storage.map.has('ra:app_opened')).toBe(false);
+  });
+
+  it('reset also resets the device id', async () => {
+    const ph = fakePostHog({ distinctId: 'X', identified: true });
+    const { client } = setup({ ph });
+    await client.start(true);
+    client.reset();
+    expect(ph.reset.mock.calls.every(([deviceId]) => deviceId === true)).toBe(true);
+    expect(ph.reset).toHaveBeenCalledTimes(2);
+  });
+
+  it('skips init when localStorage is missing or unusable (posthog would fall back to cookies)', async () => {
+    const missing = setup({ storage: null });
+    await missing.client.start(false);
+    expect(missing.ph.init).not.toHaveBeenCalled();
+
+    const throwing = setup({
+      storage: {
+        getItem: () => null,
+        setItem: () => {
+          throw new Error('QuotaExceeded');
+        },
+        removeItem: () => {},
+      },
+    });
+    await throwing.client.start(true);
+    expect(throwing.ph.init).not.toHaveBeenCalled();
   });
 });
