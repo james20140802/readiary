@@ -275,10 +275,29 @@ describe('record export API — 모든 기록', () => {
 
 describe('entry months API', () => {
   it('maps RPC rows', async () => {
+    rpc.mockResolvedValue({
+      data: [
+        { month: '2026-12', entry_count: 0, closing_count: 1 },
+        { month: '2026-10', entry_count: 3, closing_count: 0 },
+      ],
+      error: null,
+    });
+    const response = await GET_MONTHS();
+    expect(await response.json()).toEqual({
+      months: [
+        { month: '2026-12', entryCount: 0, closingCount: 1 },
+        { month: '2026-10', entryCount: 3, closingCount: 0 },
+      ],
+    });
+    expect(rpc).toHaveBeenCalledWith('get_entry_months');
+  });
+
+  it('treats a function without closing_count (before the migration) as no closings', async () => {
     rpc.mockResolvedValue({ data: [{ month: '2026-10', entry_count: 3 }], error: null });
     const response = await GET_MONTHS();
-    expect(await response.json()).toEqual({ months: [{ month: '2026-10', entryCount: 3 }] });
-    expect(rpc).toHaveBeenCalledWith('get_entry_months');
+    expect(await response.json()).toEqual({
+      months: [{ month: '2026-10', entryCount: 3, closingCount: 0 }],
+    });
   });
 
   it('reports failure', async () => {

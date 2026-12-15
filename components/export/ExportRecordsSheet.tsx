@@ -16,9 +16,9 @@ export type ExportScope =
   | { kind: 'all' };
 
 const SCOPE_LEAD: Record<ExportScope['kind'], string> = {
-  book: '이 책에 남긴 문장과 생각을',
-  month: '한 달 동안 남긴 문장과 생각을',
-  all: '지금까지 남긴 모든 문장과 생각을',
+  book: '이 책에 남긴 문장과 생각, 책을 덮으며 쓴 글을',
+  month: '한 달 동안 남긴 문장과 생각, 책을 덮으며 쓴 글을',
+  all: '지금까지 남긴 모든 문장과 생각, 책을 덮으며 쓴 글을',
 };
 
 interface Props {
