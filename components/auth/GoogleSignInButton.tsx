@@ -11,6 +11,8 @@ interface GoogleSignInButtonProps {
   redirectParam: string | null;
   disabled?: boolean;
   onBusyChange?: (busy: boolean) => void;
+  /** Google로 떠나기 직전, 눌림이 받아들여졌을 때 한 번 */
+  onStart?: () => void;
   /** 버튼이 왜 눌리지 않는지 알리는 안내문의 id */
   describedBy?: string;
   children?: React.ReactNode;
@@ -49,6 +51,7 @@ export default function GoogleSignInButton({
   redirectParam,
   disabled,
   onBusyChange,
+  onStart,
   describedBy,
   children = 'Google로 계속하기',
 }: GoogleSignInButtonProps) {
@@ -58,6 +61,7 @@ export default function GoogleSignInButton({
   const handleClick = async () => {
     if (disabled || !action.acquire()) return;
     onBusyChange?.(true);
+    onStart?.();
     try {
       const supabase = createSupabaseClient();
       const { error } = await supabase.auth.signInWithOAuth({

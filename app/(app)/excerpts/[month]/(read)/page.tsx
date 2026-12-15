@@ -26,6 +26,7 @@ export default async function MonthlyExcerptPage({ params }: Props) {
       excerpt={excerpt}
       reactions={reactions}
       currentUserId={auth.data.user?.id}
+      trackOpen
     />
   );
 }

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import clsx from 'clsx';
 import { Lock, LockOpen, Share } from 'lucide-react';
 import { toast } from 'sonner';
+import TrackOnMount from '@/components/analytics/TrackOnMount';
 import Button from '@/components/ui/Button';
 import Sheet from '@/components/ui/Sheet';
 import { TopBarActions, useTopBar } from '@/components/shell/TopBarContext';
@@ -30,11 +31,14 @@ export default function MonthlyExcerptOwnerView({
   excerpt,
   reactions,
   currentUserId,
+  trackOpen = false,
 }: {
   excerpt: MonthlyExcerpt;
   /** 반응의 첫 수. 읽지 못했으면 null, 자리용 화면처럼 그리지 않을 때는 생략한다 */
   reactions?: MonthlyExcerptReactionCounts | null;
   currentUserId?: string;
+  /** 실제 읽기 화면에서만 열람을 센다(자리용 화면에서는 끈다) */
+  trackOpen?: boolean;
 }) {
   const { id, month, items, isShared } = excerpt;
   useTopBar({ title: '달의 발췌집', back: { href: '/excerpts', label: '모아 보기' } });
@@ -100,6 +104,7 @@ export default function MonthlyExcerptOwnerView({
 
   return (
     <>
+      {trackOpen && <TrackOnMount event={{ name: 'monthly_excerpt_opened', owner: 'mine' }} />}
       <TopBarActions>
         <button
           type="button"

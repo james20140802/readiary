@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { authHrefWithRedirect } from '@/lib/auth/safeRedirect';
 import { isGoogleLoginEnabled } from '@/lib/auth/oauthRedirect';
+import TrackLink from '@/components/analytics/TrackLink';
+import { track } from '@/lib/analytics/client';
 import Button from '@/components/ui/Button';
 import AuthFrame, { AuthLinks } from '@/components/auth/AuthFrame';
 import GoogleSignInButton from '@/components/auth/GoogleSignInButton';
@@ -23,10 +25,17 @@ export default function SignupPage() {
     <AuthFrame title="문장을 모으기 시작해요" lead="메일 주소나 Google 계정 하나면 충분해요.">
       <div className="space-y-3">
         <Button asChild fullWidth>
-          <Link href={emailHref}>이메일로 가입하기</Link>
+          <TrackLink href={emailHref} event={{ name: 'signup_started', method: 'email' }}>
+            이메일로 가입하기
+          </TrackLink>
         </Button>
         {isGoogleLoginEnabled() && (
-          <GoogleSignInButton redirectParam={redirectParam}>Google로 가입하기</GoogleSignInButton>
+          <GoogleSignInButton
+            redirectParam={redirectParam}
+            onStart={() => track({ name: 'signup_started', method: 'google' })}
+          >
+            Google로 가입하기
+          </GoogleSignInButton>
         )}
       </div>
       <LegalNotice action="가입하면" className="mt-4 text-center" />
