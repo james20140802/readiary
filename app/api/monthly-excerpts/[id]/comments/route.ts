@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { unauthorized } from '@/lib/api/auth';
+import { trackServer } from '@/lib/analytics/server';
 import { badRequest, excerptHeaders } from '@/lib/monthly-excerpt/errors';
 import {
   canViewExcerpt,
@@ -117,6 +118,11 @@ export async function POST(request: Request, { params }: Context) {
   if (error) return reactionFailed(error.code, '댓글을 남기지 못했어요.');
 
   await notifyMonthlyExcerptEvent(supabase, excerptId, 'excerpt_comment', data.id);
+  trackServer(
+    user.id,
+    { name: 'comment_added', target: 'excerpt' },
+    { dedupeKey: `comment:${data.id}` }
+  );
   return NextResponse.json(data, { headers: excerptHeaders });
 }
 

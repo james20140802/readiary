@@ -4,6 +4,10 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { isUuid } from '@/lib/share/validation';
 import { randomUUID } from 'node:crypto';
 import { originalCoverUrl } from '@/lib/books/coverUrl';
+import { trackServer } from '@/lib/analytics/server';
+import { countMyBooks } from '@/lib/analytics/counts';
+
+const SOURCES = ['search', 'barcode', 'manual'] as const;
 
 export async function POST(req: Request) {
   try {
@@ -17,7 +21,8 @@ export async function POST(req: Request) {
       return unauthorized();
     }
 
-    const { title, author, total_pages, isbn, cover_url, client_request_id } = await req.json();
+    const { title, author, total_pages, isbn, cover_url, client_request_id, source } =
+      await req.json();
     if (
       typeof title !== 'string' ||
       !title.trim() ||
@@ -53,6 +58,19 @@ export async function POST(req: Request) {
     // 등록 직후 목록·홈으로 돌아갔을 때 캐시된 화면이 새 책을 빠뜨리지 않도록
     revalidatePath('/books');
     revalidatePath('/today');
+
+    const registered = data as { book_id: string; user_book_id: string; replayed: boolean };
+    if (registered.replayed === false) {
+      const origin = SOURCES.find((v) => v === source) ?? 'manual';
+      trackServer(
+        user.id,
+        async () => {
+          const nth = await countMyBooks(supabase, user.id);
+          return nth == null ? null : { name: 'book_registered', source: origin, nth_book: nth };
+        },
+        { dedupeKey: `book:${registered.user_book_id}` }
+      );
+    }
 
     return Response.json({
       success: true,

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { unauthorized } from '@/lib/api/auth';
+import { trackServer } from '@/lib/analytics/server';
 import { badRequest, excerptHeaders } from '@/lib/monthly-excerpt/errors';
 import {
   canViewExcerpt,
@@ -127,6 +128,14 @@ export async function POST(_request: Request, { params }: Context) {
   if (error?.code === '42501') return excerptUnavailable();
   // 동시에 두 번 눌렀다. 좋아요는 이미 남아 있다.
   if (error && error.code !== '23505') return reactionFailed(error.code, FAILED);
+  // 이 요청이 새로 남긴 좋아요만 센다. 행 id가 없어 누른 순간으로 키를 만든다.
+  if (!error) {
+    trackServer(
+      user.id,
+      { name: 'like_added', target: 'excerpt' },
+      { dedupeKey: `like:excerpt:${excerptId}:${user.id}:${Date.now()}` }
+    );
+  }
 
   await notifyMonthlyExcerptEvent(supabase, excerptId, 'excerpt_like');
   return NextResponse.json({ message: 'liked', liked: true }, { headers: excerptHeaders });
