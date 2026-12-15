@@ -38,7 +38,7 @@ export function isPersonalizedSameOriginRequest(context: MatchContext): boolean 
   if (pathname.startsWith('/_next/data/')) return true;
   if (pathname.startsWith('/_next/')) return false;
   if (pathname.startsWith('/api/') || pathname.startsWith('/auth/')) return true;
-  // 이용 분석 전달(next.config.ts rewrites) — PostHog 스크립트·설정도 기기에 남기지 않는다
+  // 이용 분석 전달(app/ingest/[...path]/route.ts) — PostHog 스크립트·설정도 기기에 남기지 않는다
   if (pathname.startsWith('/ingest/')) return true;
   return !/\.[A-Za-z0-9]+$/.test(pathname);
 }

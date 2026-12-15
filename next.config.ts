@@ -1,24 +1,15 @@
 import type { NextConfig } from 'next';
 import withPWA from 'next-pwa';
 import { buildRuntimeCaching } from './lib/pwa/runtime-caching';
-import { LEGACY_REDIRECTS } from './lib/routes';
+import { LEGACY_REDIRECTS, TRAILING_SLASH_REDIRECT } from './lib/routes';
 
 const nextConfig: NextConfig = {
-  // 이용 분석(posthog-js)은 같은 오리진의 /ingest로 보내고 여기서 PostHog EU로 넘긴다 — 설계 「보내는 방식」
-  async rewrites() {
-    return [
-      {
-        source: '/ingest/static/:path*',
-        destination: 'https://eu-assets.i.posthog.com/static/:path*',
-      },
-      { source: '/ingest/:path*', destination: 'https://eu.i.posthog.com/:path*' },
-    ];
-  },
-  // PostHog API 경로는 끝의 /를 그대로 받아야 한다
+  // posthog-js는 /ingest/e/처럼 끝에 /를 붙여 보낸다. Next 기본 동작은 이를 308로 돌려보내 이벤트마다 요청이
+  // 두 번이 되므로 끄고, /ingest/ 밖의 주소는 redirects의 TRAILING_SLASH_REDIRECT로 전처럼 / 없는 주소로 보낸다.
   skipTrailingSlashRedirect: true,
   // 옛 /protected 주소는 proxy보다 먼저 새 주소로 영구 이동한다 — lib/routes.ts
   async redirects() {
-    return [...LEGACY_REDIRECTS];
+    return [...LEGACY_REDIRECTS, TRAILING_SLASH_REDIRECT];
   },
   images: {
     remotePatterns: [

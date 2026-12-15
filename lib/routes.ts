@@ -39,3 +39,13 @@ export const LEGACY_REDIRECTS = [
   // 한 마디 이상이고 dashboard가 아닌 것만 — 위 두 규칙과 겹치지 않는다
   { source: '/protected/:path((?!dashboard(?:/|$)).+)', destination: '/:path', permanent: true },
 ] as const satisfies readonly { source: string; destination: string; permanent: true }[];
+
+/**
+ * next.config의 skipTrailingSlashRedirect로 꺼진 기본 동작을 /ingest/ 밖에서 되살린다 — 끝의 /를 떼고 308로 보낸다.
+ * /ingest/ 아래(이용 분석 전달)는 posthog-js가 붙인 /를 그대로 받아야 해서 뺀다.
+ */
+export const TRAILING_SLASH_REDIRECT = {
+  source: '/:path((?!ingest/).+)/',
+  destination: '/:path',
+  permanent: true,
+} as const;
