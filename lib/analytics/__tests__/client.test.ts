@@ -39,6 +39,7 @@ function fakePostHog(initial: { distinctId?: string; identified?: boolean } = {}
     get_distinct_id: vi.fn(() => distinctId),
     _isIdentified: vi.fn(() => identified),
     setPersonProperties: vi.fn(() => calls.push('set_person')),
+    register: vi.fn<(props: Record<string, unknown>) => void>(() => calls.push('register')),
   };
   return ph satisfies PostHogLike;
 }
@@ -362,6 +363,13 @@ describe('gates', () => {
     });
     expect(typeof options.before_send).toBe('function');
   });
+
+  it('turns off GeoIP for every event right after init', async () => {
+    const { ph, client } = setup();
+    await client.start(false);
+    expect(ph.register).toHaveBeenCalledWith({ $geoip_disable: true });
+    expect(ph.calls.indexOf('register')).toBe(ph.calls.indexOf('init') + 1);
+  });
 });
 
 describe('scrubCapture (before_send)', () => {
@@ -411,6 +419,85 @@ describe('scrubCapture (before_send)', () => {
       $initial_referrer: '$direct',
       $initial_pathname: '/books/[id]',
     });
+  });
+
+  it('keeps only utm_source/medium/campaign from session-entry and initial campaign params', () => {
+    const out = scrubCapture(
+      base({
+        properties: {
+          $session_entry_utm_source: 'insta',
+          $session_entry_utm_medium: 'bio',
+          $session_entry_utm_campaign: 'launch',
+          $session_entry_utm_term: 'term',
+          $session_entry_utm_content: 'content',
+          $session_entry_gclid: 'g',
+          $session_entry_fbclid: 'f',
+          $session_entry_oppref: 'o',
+          $session_entry_ph_keyword: '책 일기',
+          $session_entry_search_engine: 'google',
+          $search_engine: 'google',
+          ph_keyword: '책 일기',
+        },
+        $set_once: {
+          $initial_utm_source: 'insta',
+          $initial_utm_term: 'term',
+          $initial_gclid: 'g',
+          $initial_ph_keyword: '책 일기',
+          $initial_search_engine: 'google',
+          initial_gclid: 'g',
+        },
+      }),
+      'www.readiary.net'
+    );
+    expect(out?.properties).toEqual({
+      $session_entry_utm_source: 'insta',
+      $session_entry_utm_medium: 'bio',
+      $session_entry_utm_campaign: 'launch',
+    });
+    expect(out?.$set_once).toEqual({ $initial_utm_source: 'insta' });
+  });
+
+  it('drops device details beyond device, OS and browser kind', () => {
+    const out = scrubCapture(
+      base({
+        properties: {
+          $os: 'iOS',
+          $os_version: '17.0',
+          $browser: 'Mobile Safari',
+          $browser_version: 17,
+          $device: 'iPhone',
+          $device_type: 'Mobile',
+          $device_id: 'dev-1',
+          $lib: 'web',
+          $lib_version: '1.460.0',
+          $raw_user_agent: 'Mozilla/5.0 (iPhone)',
+          $screen_height: 844,
+          $screen_width: 390,
+          $viewport_height: 700,
+          $viewport_width: 390,
+          $timezone: 'Asia/Seoul',
+          $timezone_offset: -540,
+          $browser_language: 'ko-KR',
+          $browser_language_prefix: 'ko',
+          $geoip_disable: true,
+        },
+        $set_once: { $initial_browser_language: 'ko-KR', $initial_timezone: 'Asia/Seoul' },
+      }),
+      'www.readiary.net'
+    );
+    expect(out?.properties).toEqual({
+      $os: 'iOS',
+      $os_version: '17.0',
+      $browser: 'Mobile Safari',
+      $browser_version: 17,
+      $device: 'iPhone',
+      $device_type: 'Mobile',
+      $device_id: 'dev-1',
+      $lib: 'web',
+      $lib_version: '1.460.0',
+      $geoip_disable: true,
+    });
+    expect(out?.$set_once).toEqual({});
   });
 
   it('drops events outside the allow list', () => {

@@ -27,6 +27,7 @@ export interface PostHogLike {
   get_distinct_id(): string;
   _isIdentified(): boolean;
   setPersonProperties(set?: Properties, setOnce?: Properties): void;
+  register(properties: Properties): void;
 }
 
 type KeyValueStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -72,14 +73,19 @@ const BROWSER_EVENT_NAMES: ReadonlySet<string> = new Set<BrowserEvent['name']>([
 /** 식별(익명 기록 잇기)과 첫 유입 속성을 싣는 내부 이벤트만 더 허용한다 */
 const ALLOWED_EVENTS = new Set([...BROWSER_EVENT_NAMES, '$identify', '$set']);
 
-/** 광고 클릭 식별자·UTM 나머지 — 처리방침상 UTM 세 개만 남긴다 */
+/**
+ * 보내지 않는 속성 — `$`와 `$initial_`·`$session_entry_` 앞머리를 뗀 이름으로 비교한다(`bareKey`).
+ * posthog-js는 첫 방문·세션 첫 화면의 캠페인 값을 `$initial_*`·`$session_entry_*`로 모든 이벤트에 붙인다.
+ */
 const DROPPED_KEYS = new Set([
-  '$ip',
-  // posthog-js가 fbclid로 만드는 메타 광고 쿠키 값
-  '$fbc',
-  '$fbp',
+  'ip',
+  // 화면 제목(책 제목이 들어갈 수 있다)
   'title',
-  '$title',
+  // posthog-js가 fbclid로 만드는 메타 광고 쿠키 값
+  'fbc',
+  'fbp',
+  // 처리방침상 UTM은 source·medium·campaign만 남긴다. 나머지 UTM과 광고 클릭 식별자
+  // (posthog-js 1.460.0의 CAMPAIGN_PARAMS 목록)
   'utm_content',
   'utm_term',
   'gclid',
@@ -99,9 +105,34 @@ const DROPPED_KEYS = new Set([
   'epik',
   'qclid',
   'sccid',
+  'ScCid',
+  'SsCid',
+  'oppref',
+  'bfcid',
   'irclid',
   '_kx',
+  // 검색 유입의 검색어와 검색 엔진(검색어는 보내지 않는다)
+  'ph_keyword',
+  'search_engine',
+  // 처리방침의 "기기·운영체제·브라우저 종류와 설치형 앱 여부"를 넘는 기기 정보
+  'raw_user_agent',
+  'screen_height',
+  'screen_width',
+  'viewport_height',
+  'viewport_width',
+  'timezone',
+  'timezone_offset',
+  'browser_language',
+  'browser_language_prefix',
 ]);
+
+/** `$initial_gclid`·`$session_entry_utm_term`·`initial_gclid`·`$raw_user_agent` → `gclid`·`utm_term`·…  */
+function bareKey(key: string): string {
+  return key
+    .replace(/^\$(initial|session_entry)_/, '')
+    .replace(/^initial_/, '')
+    .replace(/^\$/, '');
+}
 
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 
@@ -134,8 +165,7 @@ function scrubProps(props: Properties | undefined, selfHost: string): Properties
   if (!props) return props;
   const out: Properties = {};
   for (const [key, value] of Object.entries(props)) {
-    const bare = key.replace(/^\$initial_/, '').replace(/^initial_/, '');
-    if (DROPPED_KEYS.has(key) || DROPPED_KEYS.has(bare)) continue;
+    if (DROPPED_KEYS.has(bareKey(key))) continue;
     if (typeof value === 'string' && key.startsWith('$')) {
       if (/(^|_)url$/.test(key)) {
         out[key] = scrubUrl(value);
@@ -271,6 +301,8 @@ export function createAnalyticsClient(deps: AnalyticsDeps): AnalyticsClient {
           disable_web_experiments: true,
           before_send: (cr) => scrubCapture(cr, deps.location.host),
         });
+        // 모든 이벤트에 붙여 PostHog가 IP로 위치를 찾지 않게 한다(프록시가 IP를 넘기지 않더라도)
+        instance.register({ $geoip_disable: true });
         ph = instance;
         return instance;
       })
