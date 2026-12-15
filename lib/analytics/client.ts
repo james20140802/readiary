@@ -7,7 +7,8 @@ import { entryVia, pickUtm, referrerDomain, screenName, scrubUrl } from './norma
 /**
  * 브라우저 이용 분석(posthog-js) — 설계 문서 「사람을 알아보는 방식」「동의 방식」「URL과 자동 속성」.
  *
- * - 꺼져 있으면(개발·프리뷰·시행 전·키 없음) 아무것도 하지 않는다. GPC 신호가 있으면 초기화하지 않는다.
+ * - 꺼져 있으면(개발·프리뷰·시행 전·키 없음) 아무것도 하지 않는다. 추적 방지 신호(GPC·Do Not Track)가 있으면
+ *   posthog-js를 불러오지도 않는다(원격 설정 요청도 없다) — 처리방침 제7조 제3항.
  * - 초기화는 opt-out 상태로 한다. 로그인한 독자는 DB의 끄기 설정을 확인한 뒤에만 opt-in 한다 —
  *   다른 기기에서 끈 독자가 새 기기에 로그인해도 첫 화면부터 아무것도 나가지 않는다.
  * - posthog-js는 끄지 않은 독자에게만, 필요할 때 동적으로 불러온다.
@@ -46,6 +47,8 @@ export interface AnalyticsDeps {
   /** 주소창만 바꾼다(history.replaceState) */
   replaceUrl(url: string): void;
   gpc: boolean;
+  /** navigator.doNotTrack === '1' */
+  doNotTrack: boolean;
   displayMode: DisplayMode;
   deviceType: DeviceType;
   now(): number;
@@ -234,7 +237,7 @@ export function createAnalyticsClient(deps: AnalyticsDeps): AnalyticsClient {
       return true;
     }, false);
 
-  const enabled = () => deps.config !== null && !deps.gpc && storageUsable();
+  const enabled = () => deps.config !== null && !deps.gpc && !deps.doNotTrack && storageUsable();
 
   /** posthog 호출이 로그아웃·설정 흐름을 깨지 않게 한다 */
   const resetInstance = (instance: PostHogLike) => safely(() => instance.reset(true), undefined);
@@ -414,6 +417,7 @@ function browserDeps(): AnalyticsDeps {
     referrer: document.referrer,
     replaceUrl: (url) => window.history.replaceState(window.history.state, '', url),
     gpc: nav.globalPrivacyControl === true,
+    doNotTrack: nav.doNotTrack === '1',
     displayMode: displayModeOf({
       standaloneMedia: safely(() => window.matchMedia('(display-mode: standalone)').matches, false),
       iosStandalone: nav.standalone,

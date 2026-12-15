@@ -73,6 +73,7 @@ function setup(
     referrer: '',
     replaceUrl,
     gpc: false,
+    doNotTrack: false,
     displayMode: 'standalone',
     deviceType: 'mobile',
     now: () => DAY1,
@@ -301,6 +302,19 @@ describe('gates', () => {
     });
     await client.start(true);
     expect(ph.init).not.toHaveBeenCalled();
+    expect(replaceUrl).not.toHaveBeenCalled();
+  });
+
+  it('does not load posthog at all with Do Not Track', async () => {
+    const load = vi.fn();
+    const { replaceUrl, client } = setup({
+      doNotTrack: true,
+      loadPostHog: load,
+      url: 'https://www.readiary.net/x?from=push',
+    });
+    await client.start(true);
+    await client.start(false);
+    expect(load).not.toHaveBeenCalled();
     expect(replaceUrl).not.toHaveBeenCalled();
   });
 

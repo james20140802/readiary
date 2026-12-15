@@ -38,10 +38,14 @@ export async function POST(req: Request) {
   await notifyFriendEvent(supabase, friendId, 'friend_accept');
 
   // 수락한 사람과 요청한 사람 모두에게 친구가 생겼다. 각자 끄기 여부를 따로 본다.
+  // 이 요청의 추적 방지 신호는 수락한 사람의 것이라 요청한 사람 쪽에는 적용하지 않는다.
   const friendshipId = data[0].id;
-  for (const who of [myId, friendId as string]) {
-    trackServer(who, { name: 'friend_added' }, { dedupeKey: `friend:${friendshipId}:${who}` });
-  }
+  trackServer(myId, { name: 'friend_added' }, { dedupeKey: `friend:${friendshipId}:${myId}` });
+  trackServer(
+    friendId as string,
+    { name: 'friend_added' },
+    { dedupeKey: `friend:${friendshipId}:${friendId}`, requestSignal: false }
+  );
 
   return NextResponse.json({ success: true });
 }

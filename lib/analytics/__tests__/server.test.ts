@@ -12,9 +12,10 @@ const m = vi.hoisted(() => {
     pending: [] as Promise<unknown>[],
     getAnalyticsIdentityFor: vi.fn(),
     analyticsActive: vi.fn(),
+    headers: vi.fn(),
   };
 });
-const { capture, shutdown, pending, getAnalyticsIdentityFor, analyticsActive } = m;
+const { capture, shutdown, pending, getAnalyticsIdentityFor, analyticsActive, headers } = m;
 
 vi.mock('posthog-node', () => ({ PostHog: m.PostHog }));
 vi.mock('next/server', () => ({
@@ -22,6 +23,7 @@ vi.mock('next/server', () => ({
     m.pending.push(Promise.resolve().then(fn));
   },
 }));
+vi.mock('next/headers', () => ({ headers: m.headers }));
 vi.mock('@/lib/analytics/settings', () => ({
   getAnalyticsIdentityFor: m.getAnalyticsIdentityFor,
 }));
@@ -38,6 +40,7 @@ beforeEach(() => {
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   analyticsActive.mockReturnValue(true);
   getAnalyticsIdentityFor.mockResolvedValue({ analyticsId: 'anon-1', optedOut: false });
+  headers.mockResolvedValue(new Headers());
 });
 
 describe('trackServer', () => {
@@ -105,6 +108,47 @@ describe('trackServer', () => {
       },
       { dedupeKey: 'c' }
     );
+    await flush();
+    expect(capture).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['sec-gpc', '1'],
+    ['dnt', '1'],
+  ])('요청에 추적 방지 신호(%s)가 있으면 보내지 않는다', async (name, value) => {
+    headers.mockResolvedValue(new Headers({ [name]: value }));
+    trackServer('user-1', EVENT, { dedupeKey: 'k' });
+    await flush();
+    expect(capture).not.toHaveBeenCalled();
+    expect(getAnalyticsIdentityFor).not.toHaveBeenCalled();
+  });
+
+  it('신호가 0이거나 없으면 보낸다', async () => {
+    headers.mockResolvedValue(new Headers({ 'sec-gpc': '0', dnt: '0' }));
+    trackServer('user-1', EVENT, { dedupeKey: 'k' });
+    await flush();
+    expect(capture).toHaveBeenCalledTimes(1);
+  });
+
+  it('요청 헤더를 응답 전에 읽는다(after 안에서 읽지 않는다)', async () => {
+    trackServer('user-1', EVENT, { dedupeKey: 'k' });
+    expect(headers).toHaveBeenCalledTimes(1);
+    await flush();
+  });
+
+  it('요청한 사람이 아닌 상대의 이벤트는 이 요청의 신호를 적용하지 않는다', async () => {
+    headers.mockResolvedValue(new Headers({ 'sec-gpc': '1' }));
+    trackServer('other', EVENT, { dedupeKey: 'k', requestSignal: false });
+    await flush();
+    expect(headers).not.toHaveBeenCalled();
+    expect(capture).toHaveBeenCalledTimes(1);
+  });
+
+  it('요청 밖이라 헤더를 읽을 수 없으면 신호가 없는 것으로 본다', async () => {
+    headers.mockImplementation(() => {
+      throw new Error('outside request scope');
+    });
+    trackServer('user-1', EVENT, { dedupeKey: 'k' });
     await flush();
     expect(capture).toHaveBeenCalledTimes(1);
   });

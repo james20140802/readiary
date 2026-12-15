@@ -46,7 +46,7 @@ describe('friend_added analytics', () => {
     expect(trackServer).toHaveBeenCalledWith(
       'other',
       { name: 'friend_added' },
-      { dedupeKey: 'friend:friendship-1:other' }
+      { dedupeKey: 'friend:friendship-1:other', requestSignal: false }
     );
   });
 
