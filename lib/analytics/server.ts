@@ -9,6 +9,7 @@ import { getAnalyticsIdentityFor } from '@/lib/analytics/settings';
 /** 같은 dedupeKey가 항상 같은 이벤트 uuid가 되도록 고정한 네임스페이스 */
 const NAMESPACE = '3f1c5a52-7a1e-4b0f-9d5b-2e6a8c4f7d10';
 const HOST = 'https://eu.i.posthog.com';
+const SEND_TIMEOUT_MS = 3_000;
 
 type Lazy = () => Promise<ServerEvent | null> | ServerEvent | null;
 
@@ -60,6 +61,9 @@ export function trackServer(
           flushAt: 1,
           flushInterval: 0,
           disableGeoip: true,
+          // 응답 뒤(after)라도 함수 실행 시간을 오래 붙잡지 않는다 — 실패하면 그 이벤트는 버린다
+          fetchRetryCount: 0,
+          requestTimeout: SEND_TIMEOUT_MS,
         });
         try {
           client.capture({
@@ -69,7 +73,7 @@ export function trackServer(
             uuid: uuidv5(opts.dedupeKey, NAMESPACE),
           });
         } finally {
-          await client.shutdown();
+          await client.shutdown(SEND_TIMEOUT_MS);
         }
       } catch {
         console.warn('analytics_capture_failed', name);

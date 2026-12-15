@@ -152,4 +152,20 @@ describe('trackServer', () => {
     await flush();
     expect(capture).toHaveBeenCalledTimes(1);
   });
+
+  it('PostHog EU에 위치 조회 없이, 재시도 없이 짧게 기다리고 바로 보낸다', async () => {
+    vi.stubEnv('NEXT_PUBLIC_POSTHOG_KEY', 'phc_test');
+    trackServer('user-1', EVENT, { dedupeKey: 'k' });
+    await flush();
+    vi.unstubAllEnvs();
+    expect(m.PostHog).toHaveBeenCalledWith('phc_test', {
+      host: 'https://eu.i.posthog.com',
+      flushAt: 1,
+      flushInterval: 0,
+      disableGeoip: true,
+      fetchRetryCount: 0,
+      requestTimeout: 3000,
+    });
+    expect(shutdown).toHaveBeenCalledWith(3000);
+  });
 });
