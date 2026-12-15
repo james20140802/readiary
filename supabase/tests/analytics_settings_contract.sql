@@ -109,6 +109,14 @@ begin
   perform t.as_user(t.id(3));
   perform public.set_analytics_opt_out(true);
   if not (select opted_out from public.ensure_analytics_settings()) then raise exception 'set must create row'; end if;
+  -- null은 거부하고 끈 설정을 그대로 둔다(null을 "켬"으로 바꾸지 않는다).
+  begin
+    perform public.set_analytics_opt_out(null);
+    raise exception 'null opt out must fail';
+  exception when others then
+    if sqlerrm <> 'opted_out is required' then raise; end if;
+  end;
+  if not (select opted_out from public.ensure_analytics_settings()) then raise exception 'null must not opt in'; end if;
 end;
 $$;
 

@@ -59,8 +59,10 @@ declare
   v_user uuid := (select auth.uid());
 begin
   if v_user is null then raise exception 'Authentication required'; end if;
+  -- null을 "켬"으로 바꾸면 끈 독자가 모르게 다시 켜질 수 있다
+  if p_opted_out is null then raise exception 'opted_out is required'; end if;
 
-  insert into public.analytics_settings (user_id, opted_out) values (v_user, coalesce(p_opted_out, false))
+  insert into public.analytics_settings (user_id, opted_out) values (v_user, p_opted_out)
   on conflict (user_id) do update set opted_out = excluded.opted_out, updated_at = now();
 end;
 $$;
