@@ -6,6 +6,8 @@ import { apiFetch } from '@/lib/api/fetch';
 import { searchBook } from '@/lib/books/searchBook';
 import KakaoBookSearchForm from '../KakaoBookSearchForm';
 
+const submit = vi.hoisted(() => vi.fn());
+
 // 바코드 버튼은 콜백만 잡아 두고, 읽기 시작·끝을 테스트가 직접 일으킨다
 const barcode: {
   onStart?: () => void;
@@ -29,7 +31,7 @@ vi.mock('@/hooks/useCreationSubmission', () => ({
     ready: true,
     snapshot: null,
     error: null,
-    submit: vi.fn(),
+    submit,
   }),
 }));
 vi.mock('@/hooks/usePrefetchDestination', () => ({ usePrefetchDestination: () => {} }));
@@ -93,5 +95,32 @@ describe('바코드를 읽는 사이 사용자가 다른 책을 골랐을 때', 
     await waitFor(() =>
       expect(screen.getByRole('button', { name: /바코드 책/, pressed: true })).toBeTruthy()
     );
+  });
+});
+
+describe('등록 요청의 source', () => {
+  const register = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: '책장에 꽂기' }));
+    await waitFor(() => expect(submit).toHaveBeenCalled());
+    return submit.mock.calls[0][0];
+  };
+
+  it('바코드로 찾은 책은 barcode', async () => {
+    submit.mockReset().mockResolvedValue(null);
+    vi.mocked(apiFetch).mockResolvedValue(new Response(JSON.stringify({ totalPages: 300 })));
+    render(h(KakaoBookSearchForm));
+    act(() => barcode.onStart?.());
+    vi.mocked(searchBook).mockResolvedValueOnce([book('바코드 책', '9791160407273')]);
+    await act(async () => barcode.onIsbn!('9791160407273'));
+    expect((await register()).source).toBe('barcode');
+  });
+
+  it('직접 검색해 고른 책은 search', async () => {
+    submit.mockReset().mockResolvedValue(null);
+    vi.mocked(apiFetch).mockResolvedValue(new Response(JSON.stringify({ totalPages: 300 })));
+    render(h(KakaoBookSearchForm));
+    await searchFor('검색한 책', '9788936434267');
+    fireEvent.click(screen.getByRole('button', { name: /검색한 책/ }));
+    expect((await register()).source).toBe('search');
   });
 });
