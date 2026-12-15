@@ -24,12 +24,20 @@ export interface ExportEntry {
   reflections: ExportReflection[];
 }
 
+/** 책을 덮으며 남긴 글(덮으며). 책마다 하나 — 나만 보기 글도 내 꺼내기에는 담는다 */
+export interface ExportClosing {
+  body: string;
+  /** ISO timestamptz — 남긴 날짜는 KST로 읽는다 */
+  createdAt: string;
+}
+
 export interface ExportBook {
   userBookId: string;
   title: string;
   author: string | null;
   isFinished: boolean;
   entries: ExportEntry[];
+  closing?: ExportClosing | null;
 }
 
 const KST = 'Asia/Seoul';
@@ -88,13 +96,24 @@ function entryBlocks(entry: ExportEntry): string[] {
     blocks.push(
       reflections
         .map((r) => {
-          const date = fullDate(formatInTimeZone(r.createdAt, KST, 'yyyy-MM-dd'));
+          const date = fullDate(kstDate(r.createdAt));
           return `- ${date} 덧붙임: ${r.body.split('\n').join('\n  ')}`;
         })
         .join('\n')
     );
   }
   return blocks;
+}
+
+const kstDate = (iso: string) => formatInTimeZone(iso, KST, 'yyyy-MM-dd');
+
+/** 내용 있는 덮으며만 */
+const closingOf = (book: ExportBook): ExportClosing | null =>
+  book.closing && hasText(book.closing.body) ? book.closing : null;
+
+/** 책을 덮으며 남긴 글 — 기록 뒤, 책의 마지막 자리에 둔다 */
+function closingBlocks(closing: ExportClosing, level: string, dateLabel: (date: string) => string) {
+  return [`${level} 책을 덮으며 · ${dateLabel(kstDate(closing.createdAt))}`, closing.body];
 }
 
 function heading(level: string, dateLabel: string, entry: ExportEntry): string {
@@ -118,11 +137,13 @@ function bookBlocks(book: ExportBook, entries: ExportEntry[], level: string): st
   const meta = [book.author?.trim() || null, period(entries), book.isFinished ? '완독' : null]
     .filter(Boolean)
     .join(' · ');
+  const closing = closingOf(book);
   const blocks = [`${level} ${book.title}`];
-  if (meta && entries.length > 0) blocks.push(meta);
+  if (meta && (entries.length > 0 || closing)) blocks.push(meta);
   for (const entry of entries) {
     blocks.push(heading(`${level}#`, fullDate(entry.date), entry), ...entryBlocks(entry));
   }
+  if (closing) blocks.push(...closingBlocks(closing, `${level}#`, fullDate));
   return blocks;
 }
 
@@ -130,14 +151,20 @@ export function bookMarkdown(book: ExportBook): string {
   return join(bookBlocks(book, exportableEntries(book.entries), '#'));
 }
 
-/** 내용 있는 기록이 있는 책만, 첫 기록이 이른 책부터(한 달 내보내기와 같은 순서) */
+/** 책의 첫 자리 — 첫 기록, 기록이 없으면 덮으며 */
+function firstMoment(entries: ExportEntry[], closing: ExportClosing | null) {
+  if (entries.length > 0) return { date: entries[0].date, createdAt: entries[0].createdAt };
+  return { date: kstDate(closing!.createdAt), createdAt: closing!.createdAt };
+}
+
+/** 내용 있는 기록이나 덮으며가 있는 책만, 첫 자리가 이른 책부터(한 달 내보내기와 같은 순서) */
 function bookGroups(books: ExportBook[]) {
   return books
-    .map((book) => ({ book, entries: exportableEntries(book.entries) }))
-    .filter((g) => g.entries.length > 0)
+    .map((book) => ({ book, entries: exportableEntries(book.entries), closing: closingOf(book) }))
+    .filter((g) => g.entries.length > 0 || g.closing)
     .sort((a, b) => {
-      const x = a.entries[0];
-      const y = b.entries[0];
+      const x = firstMoment(a.entries, a.closing);
+      const y = firstMoment(b.entries, b.closing);
       return x.date.localeCompare(y.date) || x.createdAt.localeCompare(y.createdAt);
     });
 }
@@ -153,12 +180,13 @@ export function allMarkdown(books: ExportBook[]): string {
 export function monthMarkdown(month: string, books: ExportBook[]): string {
   const [y, m] = month.split('-').map(Number);
   const blocks = [`# ${y}년 ${m}월의 기록`];
-  for (const { book, entries } of bookGroups(books)) {
+  for (const { book, entries, closing } of bookGroups(books)) {
     const author = book.author?.trim();
     blocks.push(`## ${book.title}${author ? ` — ${author}` : ''}`);
     for (const entry of entries) {
       blocks.push(heading('###', monthDayLabel(entry.date), entry), ...entryBlocks(entry));
     }
+    if (closing) blocks.push(...closingBlocks(closing, '###', monthDayLabel));
   }
   return join(blocks);
 }

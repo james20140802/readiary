@@ -33,6 +33,8 @@ interface ExportText {
   markdown: string;
   fileName: string;
   entryCount: number;
+  /** 함께 실린 덮으며(책을 덮으며 남긴 글) 수 */
+  closingCount?: number;
 }
 
 async function getJson<T>(url: string): Promise<T> {
@@ -195,7 +197,7 @@ function ExportBody({ scope }: { scope: ExportScope }) {
         <Retry message="기록을 불러오지 못했어요." onRetry={() => loadText(textUrl)} />
       )}
       {ready &&
-        (ready.entryCount === 0 ? (
+        (ready.entryCount + (ready.closingCount ?? 0) === 0 ? (
           <p className="mt-4 font-serif text-note text-ink-sub">아직 꺼낼 기록이 없어요.</p>
         ) : (
           <>

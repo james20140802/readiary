@@ -25,6 +25,9 @@ const trackExport = (userId: string, scope: 'all' | 'book' | 'month') =>
     { dedupeKey: `export:${userId}:${scope}:${Math.floor(Date.now() / 60000)}` }
   );
 
+/** 꺼낸 글에 실린 덮으며 — 기록 없이 덮으며만 있어도 빈 결과가 아니다 */
+const hasClosing = (book: ExportBook) => !!book.closing?.body.trim();
+
 const fail = (error: string, status: number) =>
   NextResponse.json({ error }, { status, headers: exportHeaders });
 
@@ -35,6 +38,7 @@ const booksReply = (markdown: string, fileName: string, books: ExportBook[]) =>
       markdown,
       fileName,
       entryCount: books.reduce((sum, b) => sum + exportableEntries(b.entries).length, 0),
+      closingCount: books.filter(hasClosing).length,
     },
     { headers: exportHeaders }
   );
@@ -71,6 +75,7 @@ export async function GET(request: Request) {
           markdown: bookMarkdown(book),
           fileName: exportFileName(book.title),
           entryCount: exportableEntries(book.entries).length,
+          closingCount: hasClosing(book) ? 1 : 0,
         },
         { headers: exportHeaders }
       );
