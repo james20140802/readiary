@@ -1,5 +1,5 @@
 {
-  "_captured": "2026-10-30 (functions re-checked 2026-11-02 after get_entry_months), read-only pg_catalog/information_schema queries against project piqlggyuhhicnjywombg (production). See docs/operations/supabase-api-grants.md. Plus the monthly excerpt migrations (20261106090000 onward) as expected values: not applied to production yet (see the doc). The account deletion migrations (20261112090000, 20261112091000, 20261112092000) were applied on 2026-11-12 and their counts were checked read-only (see the doc). The monthly sentence migration (20261113090000) was applied on 2026-11-13 and its tables, policies, grants and function signatures were checked read-only (see the doc). The sentence debate migration (20261117090000) was applied on 2026-11-19 and its tables, grants, policies (none) and function signatures were checked read-only (see the doc). The sentence debate notification and push migrations (20261120100000, 20261120110000) were applied on 2026-11-20 and their columns, constraints, indexes, policy, grants and function bodies were checked read-only (see the doc). Plus the photo text migration (20261120120000) as expected values: not applied to production yet. Plus the book sentence migration (20261129090000) as expected values: not applied to production yet. Plus the book closing migration (20261201090000) as expected values: not applied to production yet. The yearly diary migration (20261202090000) was applied on 2026-12-02 and its function signatures and grants were checked read-only. The yearly diary covers migration (20261202100000) was applied by the owner in the SQL Editor; the owner confirmed it on 2026-12-03, and it was not re-checked with read-only queries from this repo.",
+  "_captured": "2026-10-30 (functions re-checked 2026-11-02 after get_entry_months), read-only pg_catalog/information_schema queries against project piqlggyuhhicnjywombg (production). See docs/operations/supabase-api-grants.md. Plus the monthly excerpt migrations (20261106090000 onward) as expected values: not applied to production yet (see the doc). The account deletion migrations (20261112090000, 20261112091000, 20261112092000) were applied on 2026-11-12 and their counts were checked read-only (see the doc). The monthly sentence migration (20261113090000) was applied on 2026-11-13 and its tables, policies, grants and function signatures were checked read-only (see the doc). The sentence debate migration (20261117090000) was applied on 2026-11-19 and its tables, grants, policies (none) and function signatures were checked read-only (see the doc). The sentence debate notification and push migrations (20261120100000, 20261120110000) were applied on 2026-11-20 and their columns, constraints, indexes, policy, grants and function bodies were checked read-only (see the doc). Plus the photo text migration (20261120120000) as expected values: not applied to production yet. Plus the book sentence migration (20261129090000) as expected values: not applied to production yet. Plus the book closing migration (20261201090000) as expected values: not applied to production yet. The yearly diary migration (20261202090000) was applied on 2026-12-02 and its function signatures and grants were checked read-only. The yearly diary covers migration (20261202100000) was applied by the owner in the SQL Editor; the owner confirmed it on 2026-12-03, and it was not re-checked with read-only queries from this repo. The analytics settings migration (20261212090000) is included as expected values: not applied to production yet.",
   "tables": [
     "account_deletion_purges",
     "account_deletions",
@@ -36,7 +36,9 @@
     "push_preferences",
     "push_seen",
     "push_subscriptions",
-    "user_books"
+    "user_books",
+    "analytics_deletion_queue",
+    "analytics_settings"
   ],
   "columns": {
     "account_deletion_purges": [
@@ -342,6 +344,18 @@
       ["user_id", "uuid", "NO", null],
       ["day", "date", "NO", null],
       ["count", "integer", "NO", null]
+    ],
+    "analytics_deletion_queue": [
+      ["analytics_id", "uuid", "NO", null],
+      ["requested_at", "timestamp with time zone", "NO", "now()"],
+      ["attempts", "integer", "NO", "0"],
+      ["last_error_code", "text", "YES", null]
+    ],
+    "analytics_settings": [
+      ["user_id", "uuid", "NO", null],
+      ["analytics_id", "uuid", "NO", "gen_random_uuid()"],
+      ["opted_out", "boolean", "NO", "false"],
+      ["updated_at", "timestamp with time zone", "NO", "now()"]
     ]
   },
   "constraints": {
@@ -910,6 +924,18 @@
         "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"
       ],
       ["photo_text_usage_pkey", "p", "PRIMARY KEY (user_id, day)"]
+    ],
+    "analytics_deletion_queue": [
+      ["analytics_deletion_queue_pkey", "p", "PRIMARY KEY (analytics_id)"]
+    ],
+    "analytics_settings": [
+      [
+        "analytics_settings_user_id_fkey",
+        "f",
+        "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+      ],
+      ["analytics_settings_pkey", "p", "PRIMARY KEY (user_id)"],
+      ["analytics_settings_analytics_id_key", "u", "UNIQUE (analytics_id)"]
     ]
   },
   "indexes": {
@@ -1001,7 +1027,9 @@
     "debate_underlines": ["debate_underlines_pkey"],
     "debates": ["debates_pkey", "debates_source_entry_idx", "debates_user_created_idx"],
     "photo_text_consents": ["photo_text_consents_pkey"],
-    "photo_text_usage": ["photo_text_usage_pkey"]
+    "photo_text_usage": ["photo_text_usage_pkey"],
+    "analytics_deletion_queue": ["analytics_deletion_queue_pkey"],
+    "analytics_settings": ["analytics_settings_analytics_id_key", "analytics_settings_pkey"]
   },
   "rlsEnabled": [
     "account_deletion_purges",
@@ -1039,7 +1067,9 @@
     "push_subscriptions",
     "user_books",
     "photo_text_consents",
-    "photo_text_usage"
+    "photo_text_usage",
+    "analytics_deletion_queue",
+    "analytics_settings"
   ],
   "coreGrants": {
     "account_deletion_purges": {
@@ -1221,6 +1251,16 @@
       "anon": [],
       "authenticated": [],
       "service_role": ["select", "insert", "update", "delete"]
+    },
+    "analytics_deletion_queue": {
+      "anon": [],
+      "authenticated": [],
+      "service_role": ["delete", "insert", "select", "update"]
+    },
+    "analytics_settings": {
+      "anon": [],
+      "authenticated": ["select"],
+      "service_role": ["delete", "insert", "select", "update"]
     }
   },
   "policies": [
@@ -1386,7 +1426,8 @@
     ["notifications", "notifications_hide_unviewable_debate", "SELECT", "{authenticated}"],
     ["photo_text_consents", "photo_text_consents_owner", "SELECT", "{authenticated}"],
     ["book_sentence_picks", "book_sentence_picks_select_own", "SELECT", "{authenticated}"],
-    ["book_closings", "book_closings_select_own", "SELECT", "{authenticated}"]
+    ["book_closings", "book_closings_select_own", "SELECT", "{authenticated}"],
+    ["analytics_settings", "analytics_settings_select_own", "SELECT", "{authenticated}"]
   ],
   "functions": [
     [
@@ -1538,7 +1579,10 @@
     ["delete_book_closing", "p_user_book_id uuid, p_known_updated_at timestamp with time zone"],
     ["get_diary_years", ""],
     ["get_diary_year", "p_year integer"],
-    ["get_diary_shelf", ""]
+    ["get_diary_shelf", ""],
+    ["enqueue_analytics_deletion", "p_user uuid"],
+    ["ensure_analytics_settings", ""],
+    ["set_analytics_opt_out", "p_opted_out boolean"]
   ],
   "excludedFunctions": {
     "rls_auto_enable": "Supabase 플랫폼이 붙이는 이벤트 트리거 함수(새 테이블에 RLS를 자동으로 켠다). 앱 마이그레이션이 만들지 않고, PGlite는 이벤트 트리거를 지원하지 않아 체인 테스트에서 제외한다."
