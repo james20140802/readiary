@@ -283,6 +283,8 @@ export function createAnalyticsClient(deps: AnalyticsDeps): AnalyticsClient {
   let identifiedAs: string | null = null;
   /** 계정 설정을 마지막으로 읽은 시각 */
   let checkedAt = 0;
+  /** 마지막 설정 읽기가 실패했다(끈 것과 다르다) — 다음에 화면이 보일 때 다시 읽는다 */
+  let checkFailed = false;
 
   /** 마지막으로 시작한 로그인 상태 — 같은 상태의 중복 시작을 막는다 */
   let current: { loggedIn: boolean; userId: string | null } | null = null;
@@ -308,6 +310,7 @@ export function createAnalyticsClient(deps: AnalyticsDeps): AnalyticsClient {
     generation += 1;
     capturing = false;
     identifiedAs = null;
+    checkFailed = false;
     waiting = false;
     held = [];
   }
@@ -456,8 +459,10 @@ export function createAnalyticsClient(deps: AnalyticsDeps): AnalyticsClient {
     if (loggedIn) {
       // 끈 독자에게는 posthog-js를 불러오지도 않는다(스크립트·원격 설정 요청 없음)
       checkedAt = deps.now();
-      identity = await deps.ensureSettings();
+      checkFailed = false;
+      identity = await deps.ensureSettings().catch(() => null);
       if (run !== generation) return;
+      checkFailed = identity === null;
       if (!identity || identity.optedOut) {
         if (identity?.optedOut && ph) safely(() => ph?.opt_out_capturing(), undefined);
         return settle();
@@ -488,9 +493,15 @@ export function createAnalyticsClient(deps: AnalyticsDeps): AnalyticsClient {
     },
     track,
     resume() {
-      if (!capturing || !identifiedAs || !current?.loggedIn) return;
-      if (deps.now() - checkedAt < RECHECK_MS) {
-        sendAppOpened(identifiedAs);
+      if (!current?.loggedIn) return;
+      const due = deps.now() - checkedAt >= RECHECK_MS;
+      if (capturing && identifiedAs) {
+        if (!due) {
+          sendAppOpened(identifiedAs);
+          return;
+        }
+      } else if (!checkFailed || !due) {
+        // 끈 독자·멈춘 흐름은 그대로 둔다. 읽기에 실패했으면 5분 뒤 다시 읽는다
         return;
       }
       // 다른 기기에서 껐을 수 있다 — 설정을 다시 읽는 동안은 붙잡아 두고, 껐으면 버린다

@@ -216,6 +216,35 @@ describe('logged-in flow', () => {
     expect(ph.opt_out_capturing).toHaveBeenCalled();
   });
 
+  it('retries on a later resume after a failed recheck, and stays off until it succeeds', async () => {
+    let now = DAY1;
+    const results = [
+      { analyticsId: 'Y', optedOut: false },
+      null,
+      { analyticsId: 'Y', optedOut: false },
+    ];
+    const ensureSettings = vi.fn(async () => results.shift() ?? null);
+    const { ph, client } = setup({ now: () => now, ensureSettings });
+    await client.start(true);
+    now = DAY1 + 6 * 60_000;
+    client.resume();
+    await flush();
+    client.track({ name: 'recall_card_opened' });
+    expect(ph.capture).not.toHaveBeenCalledWith('recall_card_opened', expect.anything());
+
+    now = DAY1 + 8 * 60_000; // 실패 직후 5분 안에는 다시 묻지 않는다
+    client.resume();
+    await flush();
+    expect(ensureSettings).toHaveBeenCalledTimes(2);
+
+    now = DAY1 + 12 * 60_000;
+    client.resume();
+    await flush();
+    expect(ensureSettings).toHaveBeenCalledTimes(3);
+    client.track({ name: 'recall_card_opened' });
+    expect(ph.capture).toHaveBeenCalledWith('recall_card_opened', {});
+  });
+
   it('rechecks the setting at most once per 5 minutes of resumes', async () => {
     let now = DAY1;
     const ensureSettings = vi.fn(async () => ({ analyticsId: 'Y', optedOut: false }));
