@@ -30,10 +30,13 @@ describe('generated-worker source behavior', () => {
       'Readiary',
       expect.objectContaining({ body: '돌아볼 독서 소식이 있어요' })
     );
+    expect(showNotification.mock.calls[0][1].data).toEqual({
+      url: '/notifications/inbox?from=push',
+    });
     handlers.notificationclick({
       notification: { close: vi.fn(), data: { url: 'https://evil.test' } },
       waitUntil,
     });
-    expect(openWindow).toHaveBeenCalledWith('https://readiary.test/notifications/inbox');
+    expect(openWindow).toHaveBeenCalledWith('https://readiary.test/notifications/inbox?from=push');
   });
 });

@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { accountAdmin } from '@/lib/account/admin';
+import { processAnalyticsDeletionQueue } from '@/lib/analytics/deletion';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -11,6 +12,8 @@ const PAGE = 100;
 const ACCOUNT_PURGE_BATCH = 50;
 /** 이 시간이 지나면 새 계정을 시작하지 않는다 — 시작한 계정은 maxDuration(60초) 안에 끝낼 여유를 둔다. */
 const ACCOUNT_PURGE_TIME_BUDGET_MS = 45_000;
+/** 분석 삭제 요청에 줄 수 있는 최대 시간. maxDuration(60초) 안에서 정리 여유를 남긴다. */
+const ANALYTICS_TIME_BUDGET_MS = 55_000;
 
 function reply(data: unknown, status = 200) {
   return Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -63,6 +66,9 @@ async function purgeUser(db: SupabaseClient, uid: string): Promise<Outcome> {
   // 그러므로 완료 기록(upsert라 재시도해도 안전)을 먼저 남기고 사용자를 지운다.
   const { error: recordError } = await db.rpc('record_account_purge', { p_user: uid });
   if (recordError) return 'failed';
+  // 사용자 행이 사라지면 분석 식별자와의 연결도 끊기므로, 그 전에 식별자를 큐에 남긴다(멱등).
+  const { error: enqueueError } = await db.rpc('enqueue_analytics_deletion', { p_user: uid });
+  if (enqueueError) return 'failed';
   const { error: deleteError } = await db.auth.admin.deleteUser(uid);
   // 이미 없는 사용자(404)는 삭제된 것으로 본다. 다른 오류는 다음 실행에서 다시 집계해 재시도한다.
   const err = deleteError as { status?: number; code?: string } | null;
@@ -105,10 +111,22 @@ export async function GET(request: Request) {
     else if (outcome === 'failed') failed += 1;
   }
 
+  // 분석 기록 삭제 요청은 남은 시간 안에서 처리한다. 계정 삭제 결과와 분리해 따로 센다.
+  let analyticsFailed = 0;
+  try {
+    const remaining = ANALYTICS_TIME_BUDGET_MS - (performance.now() - startedAt);
+    analyticsFailed = (await processAnalyticsDeletionQueue(db, remaining)).failed;
+  } catch {
+    analyticsFailed = 1;
+  }
+
   // 정리는 삭제 결과와 무관하게 실행한다.
   const { data: prunedCount, error: pruneError } = await db.rpc('prune_account_purges');
   if (pruneError) failed += 1;
   const pruned = typeof prunedCount === 'number' ? prunedCount : 0;
 
-  return reply({ purged, failed, pruned, deferred }, failed > 0 ? 500 : 200);
+  return reply(
+    { purged, failed, pruned, deferred, analytics_failed: analyticsFailed },
+    failed > 0 ? 500 : 200
+  );
 }
