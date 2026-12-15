@@ -30,7 +30,7 @@
 | `POSTHOG_PERSONAL_API_KEY`            | Production(서버)  | 사람 삭제 권한만 있는 개인 API 키    |
 | `POSTHOG_PROJECT_ID`                  | Production(서버)  | Readiary 전용 프로젝트 ID            |
 
-`NEXT_PUBLIC_VERCEL_ENV`는 Vercel이 Next.js 프로젝트에 붙이는 시스템 변수다. 프로젝트 설정의 **Automatically expose System Environment Variables**가 켜져 있어야 빌드에 들어간다고 알고 있으나 2026-12-15 Vercel 문서에서 이 이름을 직접 확인하지 못했다 — **확인 필요**. 시행 전에 프로덕션 빌드에서 값이 `production`인지 본다. 없으면 브라우저 분석은 켜지지 않는다(서버 이벤트만 나간다).
+`NEXT_PUBLIC_VERCEL_ENV`는 Vercel이 Next.js 프로젝트에 붙이는 시스템 변수다. 프로젝트 설정의 **Automatically expose System Environment Variables**가 켜져 있어야 빌드에 들어간다. 2026-12-15 readiary 프로젝트에서 이 설정이 켜져 있음을 Vercel API로 확인했다. 시행 전에 프로덕션 빌드에서 값이 `production`인지 본다. 없으면 브라우저 분석은 켜지지 않는다(서버 이벤트만 나간다).
 
 Preview·Development에는 넣지 않는다. 비밀값은 문서·로그·PR에 적지 않는다.
 
