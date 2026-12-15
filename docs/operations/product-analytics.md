@@ -19,17 +19,33 @@
 
 방문 통계는 프로덕션(`VERCEL_ENV=production`)이고 시행 시각(`VERCEL_ANALYTICS_EFFECTIVE_AT`, 코드 상수)이 지났을 때만 스크립트를 싣는다. 브라우저의 Do Not Track·Global Privacy Control 신호가 있으면 보내지 않는다. 화면 주소의 기록·책·사용자 번호와 UTM 외 쿼리는 지운 뒤 보낸다.
 
-이용 분석(PostHog)은 프로덕션이고 키가 있고 `ANALYTICS_EFFECTIVE_AT`이 지났을 때만 켠다. 연동 코드는 별도 PR이다.
+이용 분석(PostHog)은 프로덕션이고 키가 있고 `ANALYTICS_EFFECTIVE_AT`이 지났을 때만 켠다. 서버는 `VERCEL_ENV`, 브라우저는 `NEXT_PUBLIC_VERCEL_ENV`로 프로덕션을 판정한다(`lib/analytics/config.ts`).
 
 | 환경변수                              | 어디              | 값                                   |
 | ------------------------------------- | ----------------- | ------------------------------------ |
 | `NEXT_PUBLIC_POSTHOG_KEY`             | Production        | Readiary 전용 PostHog 프로젝트 키    |
 | `ANALYTICS_EFFECTIVE_AT`              | Production        | `2027-01-14T00:00:00+09:00`          |
 | `NEXT_PUBLIC_ANALYTICS_EFFECTIVE_AT`  | Production        | 위와 같은 값                         |
+| `NEXT_PUBLIC_VERCEL_ENV`              | Vercel 시스템 값  | `production` (직접 넣지 않는다)      |
 | `POSTHOG_PERSONAL_API_KEY`            | Production(서버)  | 사람 삭제 권한만 있는 개인 API 키    |
 | `POSTHOG_PROJECT_ID`                  | Production(서버)  | Readiary 전용 프로젝트 ID            |
 
+`NEXT_PUBLIC_VERCEL_ENV`는 Vercel이 Next.js 프로젝트에 붙이는 시스템 변수다. 프로젝트 설정의 **Automatically expose System Environment Variables**가 켜져 있어야 빌드에 들어간다고 알고 있으나 2026-12-15 Vercel 문서에서 이 이름을 직접 확인하지 못했다 — **확인 필요**. 시행 전에 프로덕션 빌드에서 값이 `production`인지 본다. 없으면 브라우저 분석은 켜지지 않는다(서버 이벤트만 나간다).
+
 Preview·Development에는 넣지 않는다. 비밀값은 문서·로그·PR에 적지 않는다.
+
+## 보내는 방식
+
+- 브라우저(posthog-js)는 같은 오리진의 `/ingest`로 보내고, `app/ingest/[...path]/route.ts`가 PostHog EU(`eu.i.posthog.com`, 스크립트는 `eu-assets.i.posthog.com`)로 넘긴다. 넘기는 헤더는 `content-type`·`content-encoding`·`user-agent`·`accept`뿐이다. 로그인 쿠키·인증 헤더·IP 헤더(`x-forwarded-for` 등)는 넘기지 않고, PostHog의 `set-cookie`는 돌려주지 않는다. 이용 분석이 꺼져 있으면 404다.
+- posthog-js가 `/ingest/e/`처럼 끝에 `/`를 붙이므로 `skipTrailingSlashRedirect`를 켜고, `/ingest/` 밖의 주소는 `TRAILING_SLASH_REDIRECT`(`lib/routes.ts`)로 전처럼 `/` 없는 주소로 보낸다.
+- 브라우저는 init 직후 `$geoip_disable`을 등록해 위치를 찾지 않는다. 서버(posthog-node)도 `disableGeoip`이고, 재시도 없이 3초 안에 끝낸다.
+- `/ingest`는 `proxy.ts` matcher 밖이고 PWA가 캐시하지 않는다.
+
+## 추적 방지 신호
+
+- 브라우저: Global Privacy Control 또는 Do Not Track(`navigator.doNotTrack === '1'`)이 있으면 posthog-js를 불러오지도 않는다.
+- 서버: 저장 API 요청에 `sec-gpc: 1` 또는 `dnt: 1`이 있으면 그 요청을 보낸 독자의 이벤트를 보내지 않는다. 친구 수락처럼 상대에게도 생기는 이벤트(요청자의 `friend_added`)는 그 사람의 신호가 이 요청에 없으므로 적용하지 않고, 그 사람의 끄기 설정만 본다.
+- 방문 통계도 같은 두 신호에서 보내지 않는다.
 
 ## PostHog 조직
 
@@ -39,7 +55,13 @@ Readiary는 **전용 조직**의 프로젝트만 쓴다. 기존 ArcHive 조직(a
 
 ## 수집하는 것
 
-이벤트 15개와 속성 허용 목록은 설계 문서의 「이벤트 15개」 표가 기준이다. 사람에게는 첫 유입 경로(UTM, 리퍼러 도메인, 첫 화면 이름, 초대·공유·알림 여부)와 가입한 달만 한 번 붙인다. 표에 없는 이벤트나 속성을 더하면 처리방침과 이 문서를 같은 변경에서 고친다.
+이벤트 15개와 속성 허용 목록은 설계 문서의 「이벤트 15개」 표와 `lib/analytics/events.ts`가 기준이다. 표에 없는 이벤트나 속성을 더하면 처리방침과 이 문서를 같은 변경에서 고친다.
+
+- 브라우저가 보낸다: `landing_viewed`, `start_clicked`, `signup_started`, `book_finished`, `app_opened`(하루 한 번), `recall_card_opened`, `monthly_excerpt_opened`, `notification_opened`.
+- 서버가 저장 성공 뒤 보낸다: `onboarding_completed`, `book_registered`, `entry_saved`, `records_exported`, `friend_added`, `like_added`, `comment_added`.
+- 사람 속성(한 번만): 익명 첫 방문 때 `first_referrer_domain`, `first_screen`(화면 이름), `entry_via`(`invite`·`share`·`notification`·`direct`), `utm_source`·`utm_medium`·`utm_campaign`. 로그인 때 `signup_month`(KST `YYYY-MM`).
+- 자동 속성은 기기·운영체제·브라우저 종류만 남긴다. 원문 UA, 화면·창 크기, 시간대, 브라우저 언어, IP, 화면 제목, UTM 세 개 밖의 캠페인 값과 광고 클릭 식별자, 검색어는 `before_send`에서 지운다(`$initial_*`·`$session_entry_*` 포함).
+- 첫 화면 이벤트는 posthog-js가 준비되기 전에 생길 수 있어 10개까지 붙잡아 두었다가 opt-in 뒤 보낸다. 끈 독자의 이벤트는 버린다.
 
 ## 운영자 제외
 
@@ -47,12 +69,19 @@ Readiary는 **전용 조직**의 프로젝트만 쓴다. 기존 ArcHive 조직(a
 
 ## 끄는 방법
 
-- 독자: 설정의 "이용 분석 보내지 않기". 계정에 저장되어 다른 기기에서도 지켜진다.
+- 독자: 설정의 "이용 분석 보내지 않기". 계정에 저장되어 다른 기기에서도 지켜진다. 로그인한 독자는 이 설정을 먼저 확인하고, 끈 독자에게는 posthog-js를 불러오지 않는다.
+- 끄기는 계정 설정이다. 끈 독자가 로그아웃한 뒤 같은 브라우저에서 둘러보면 익명 방문으로 셀 수 있다(그 브라우저의 분석 ID는 로그아웃 때 새로 만든다). 브라우저 단위로 막으려면 추적 방지 신호를 켠다.
 - 운영 전체: `NEXT_PUBLIC_POSTHOG_KEY`를 지우고 재배포하면 이용 분석이 멈춘다. 방문 통계는 Vercel 대시보드의 Analytics에서 끈다.
 
 ## 탈퇴
 
-14일 유예 뒤 계정을 지우는 cron이 지우기 전에 분석 ID를 삭제 대기열에 옮기고, PostHog에 사람과 이벤트 삭제를 요청한다. 실패하면 다음 실행에서 다시 요청한다. 방문 통계는 개인을 알아볼 수 없는 집계값이라 지울 대상이 없다.
+14일 유예 뒤 계정을 지우는 cron이 지우기 전에 분석 ID를 삭제 대기열(`analytics_deletion_queue`)에 옮기고, PostHog에 사람과 이벤트 삭제를 요청한다. 방문 통계는 개인을 알아볼 수 없는 집계값이라 지울 대상이 없다.
+
+- PostHog가 받아들이면(2xx이고 `deletion_errors`가 없으면) 행을 지운다. 지울 사람이 없던 ID(식별된 적 없음)도 끝난 것으로 본다.
+- 아니면 행을 남기고 `attempts`를 올리고 `last_error_code`에 남긴다: HTTP 상태(`500` 등), `partial`(202인데 삭제 오류), `bad_response`(본문이 JSON이 아님), `timeout`, `network`. 다음 실행이 적게 시도한 행부터 다시 요청한다.
+- `401`·`403`은 키 문제라 그 행에만 남기고 그 실행을 멈춘다. 키를 고친다.
+- 한 실행은 50행까지, 60초 중 50초까지만 쓴다.
+- 확인: cron 응답의 `analytics_failed`가 0보다 크면 대기열을 본다(`select attempts, last_error_code, requested_at from analytics_deletion_queue order by attempts desc`). 10번 이상 실패한 행은 로그에 `analytics_deletion_stuck`(시도 횟수만, ID 없음)으로 남는다.
 
 ## 법적 근거 메모
 
