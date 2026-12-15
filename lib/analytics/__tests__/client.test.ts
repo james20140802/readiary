@@ -86,21 +86,36 @@ function setup(
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
 describe('logged-in flow', () => {
-  it('sends nothing at all for an opted-out reader', async () => {
-    const { ph, client } = setup({
+  it('never loads posthog-js for an opted-out reader (no script, no remote config)', async () => {
+    const load = vi.fn(async () => fakePostHog());
+    const { client } = setup({
+      loadPostHog: load,
       ensureSettings: async () => ({ analyticsId: 'Y', optedOut: true }),
     });
     await client.start(true);
     client.track({ name: 'recall_card_opened' });
-    expect(ph.init).toHaveBeenCalledTimes(1);
-    expect(ph.init.mock.calls[0][1]).toMatchObject({ opt_out_capturing_by_default: true });
-    expect(ph.opt_in_capturing).not.toHaveBeenCalled();
-    expect(ph.capture).not.toHaveBeenCalled();
-    expect(ph.identify).not.toHaveBeenCalled();
-    expect(ph.opt_out_capturing).toHaveBeenCalledTimes(1);
+    expect(load).not.toHaveBeenCalled();
   });
 
-  it('drops events tracked before the settings answer arrives', async () => {
+  it('asks the settings before loading posthog-js', async () => {
+    const order: string[] = [];
+    const ph = fakePostHog();
+    const { client } = setup({
+      ensureSettings: async () => {
+        order.push('ensure');
+        return { analyticsId: 'Y', optedOut: false };
+      },
+      loadPostHog: async () => {
+        order.push('load');
+        return ph;
+      },
+    });
+    await client.start(true);
+    expect(order).toEqual(['ensure', 'load']);
+    expect(ph.init.mock.calls[0][1]).toMatchObject({ opt_out_capturing_by_default: true });
+  });
+
+  it('holds events tracked before the settings answer and sends them once after opt-in', async () => {
     let answer!: (v: { analyticsId: string; optedOut: boolean }) => void;
     const { ph, client } = setup({
       ensureSettings: () => new Promise((r) => (answer = r)),
@@ -111,7 +126,23 @@ describe('logged-in flow', () => {
     expect(ph.capture).not.toHaveBeenCalled();
     answer({ analyticsId: 'Y', optedOut: false });
     await started;
-    expect(ph.capture).not.toHaveBeenCalledWith('recall_card_opened', expect.anything());
+    const sent = ph.capture.mock.calls.filter(([n]) => n === 'recall_card_opened');
+    expect(sent).toEqual([['recall_card_opened', {}]]);
+    expect(ph.calls.indexOf('capture:recall_card_opened')).toBeGreaterThan(
+      ph.calls.indexOf('identify:Y')
+    );
+  });
+
+  it('never sends held events for an opted-out reader, even after turning analytics back on', async () => {
+    let optedOut = true;
+    const { ph, client } = setup({
+      ensureSettings: async () => ({ analyticsId: 'Y', optedOut }),
+    });
+    client.track({ name: 'monthly_excerpt_opened', owner: 'mine' });
+    await client.start(true);
+    optedOut = false;
+    await client.setOptOut(false);
+    expect(ph.capture).not.toHaveBeenCalledWith('monthly_excerpt_opened', expect.anything());
   });
 
   it('resets a browser identified as another reader before identifying', async () => {
@@ -204,6 +235,36 @@ describe('opt-out switch', () => {
     expect(ph.capture.mock.calls.filter(([n]) => n === 'app_opened')).toHaveLength(1);
   });
 
+  it('turning off while posthog-js is still loading stops the flow before opt-in', async () => {
+    let loaded!: (ph: PostHogLike) => void;
+    const ph = fakePostHog();
+    const { client } = setup({ loadPostHog: () => new Promise((r) => (loaded = r)) });
+    const started = client.start(true);
+    await flush();
+    await client.setOptOut(true);
+    client.track({ name: 'recall_card_opened' });
+    loaded(ph);
+    await started;
+    await flush();
+    expect(ph.opt_in_capturing).not.toHaveBeenCalled();
+    expect(ph.identify).not.toHaveBeenCalled();
+    expect(ph.capture).not.toHaveBeenCalled();
+  });
+
+  it('turning back on loads posthog-js for a reader who never loaded it', async () => {
+    let optedOut = true;
+    const load = vi.fn(async () => fakePostHog());
+    const { client } = setup({
+      loadPostHog: load,
+      ensureSettings: async () => ({ analyticsId: 'Y', optedOut }),
+    });
+    await client.start(true);
+    expect(load).not.toHaveBeenCalled();
+    optedOut = false;
+    await client.setOptOut(false);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
   it('is a no-op before initialization', async () => {
     const { ph, client } = setup();
     await client.setOptOut(true);
@@ -236,6 +297,25 @@ describe('anonymous flow', () => {
     await client.start(false);
     await createAnalyticsClient({ ...deps }).start(false);
     expect(ph.setPersonProperties).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks a visit that came from a notification as entry_via notification', async () => {
+    const url = new URL('https://www.readiary.net/notifications/inbox?from=push');
+    const location = { href: url.href, pathname: url.pathname, search: url.search, host: url.host };
+    const { ph, client } = setup({
+      location,
+      // 실제 history.replaceState처럼 window.location이 바로 바뀐다
+      replaceUrl: (next) => {
+        const u = new URL(next, url.origin);
+        Object.assign(location, { href: u.href, pathname: u.pathname, search: u.search });
+      },
+    });
+    await client.start(false);
+    expect(location.search).toBe('');
+    expect(ph.setPersonProperties).toHaveBeenCalledWith(
+      undefined,
+      expect.objectContaining({ entry_via: 'notification', first_screen: '/notifications/inbox' })
+    );
   });
 
   it('resets a browser still identified from a past login', async () => {
@@ -326,11 +406,47 @@ describe('gates', () => {
     expect(load).not.toHaveBeenCalled();
   });
 
-  it('track before init is dropped, not queued', async () => {
+  it('track before start is held and sent once after opt-in (TrackOnMount runs before the provider)', async () => {
     const { ph, client } = setup();
-    client.track({ name: 'recall_card_opened' });
-    await client.start(true);
-    expect(ph.capture).not.toHaveBeenCalledWith('recall_card_opened', expect.anything());
+    client.track({ name: 'landing_viewed' });
+    await client.start(false);
+    await client.sync(false);
+    expect(ph.capture.mock.calls.filter(([n]) => n === 'landing_viewed')).toEqual([
+      ['landing_viewed', {}],
+    ]);
+  });
+
+  it('drops held events when the login state changes before they are sent', async () => {
+    let loaded!: (ph: PostHogLike) => void;
+    const ph = fakePostHog();
+    const { client } = setup({ loadPostHog: () => new Promise((r) => (loaded = r)) });
+    const anon = client.sync(false);
+    client.track({ name: 'landing_viewed' });
+    const login = client.sync(true, 'user-1');
+    loaded(ph);
+    await anon;
+    await login;
+    expect(ph.capture).not.toHaveBeenCalledWith('landing_viewed', expect.anything());
+  });
+
+  it('holds at most 10 events', async () => {
+    const { ph, client } = setup();
+    for (let i = 0; i < 12; i += 1) client.track({ name: 'recall_card_opened' });
+    await client.start(false);
+    expect(ph.capture.mock.calls.filter(([n]) => n === 'recall_card_opened')).toHaveLength(10);
+  });
+
+  it('holds nothing after reset or while analytics is off', async () => {
+    const off = setup({ gpc: true });
+    off.client.track({ name: 'landing_viewed' });
+    await off.client.start(false);
+    expect(off.ph.capture).not.toHaveBeenCalled();
+
+    const { ph, client } = setup();
+    client.track({ name: 'landing_viewed' });
+    client.reset();
+    await client.start(false);
+    expect(ph.capture).not.toHaveBeenCalledWith('landing_viewed', expect.anything());
   });
 
   it('inits once with the agreed options', async () => {

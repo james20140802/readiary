@@ -11,7 +11,9 @@ import { entryVia, pickUtm, referrerDomain, screenName, scrubUrl } from './norma
  *   posthog-js를 불러오지도 않는다(원격 설정 요청도 없다) — 처리방침 제7조 제3항.
  * - 초기화는 opt-out 상태로 한다. 로그인한 독자는 DB의 끄기 설정을 확인한 뒤에만 opt-in 한다 —
  *   다른 기기에서 끈 독자가 새 기기에 로그인해도 첫 화면부터 아무것도 나가지 않는다.
- * - posthog-js는 끄지 않은 독자에게만, 필요할 때 동적으로 불러온다.
+ * - posthog-js는 끄지 않은 독자에게만, 필요할 때 동적으로 불러온다. 로그인한 독자는 끄기 설정을 먼저 확인하고,
+ *   끈 독자에게는 불러오지 않는다.
+ * - 보낼지 정해지기 전의 이벤트(첫 화면 열람 등)는 10개까지 붙잡아 두었다가 같은 흐름에서 opt-in하면 보낸다.
  *
  * 흐름은 주입 가능한 의존성(`AnalyticsDeps`)으로 만들고, 아래 모듈 함수들이 브라우저 기본값으로 감싼다.
  */
@@ -245,13 +247,24 @@ export interface AnalyticsClient {
   setOptOut(optedOut: boolean): Promise<void>;
 }
 
+/** opt-in 전에 들어온 이벤트를 붙잡아 두는 최대 개수 */
+const MAX_HELD = 10;
+
 export function createAnalyticsClient(deps: AnalyticsDeps): AnalyticsClient {
   let ph: PostHogLike | null = null;
   let loading: Promise<PostHogLike | null> | null = null;
-  /** opt-in을 마친 뒤에만 true — 그 전의 track은 버린다 */
+  /** opt-in을 마친 뒤에만 true */
   let capturing = false;
-  /** 로그인 상태가 바뀌거나 reset되면 진행 중인 흐름을 버린다 */
+  /** 로그인 상태가 바뀌거나 reset·끄기가 되면 진행 중인 흐름을 버린다 */
   let generation = 0;
+  /**
+   * 아직 보낼지 정해지지 않은 동안(첫 시작 전, 시작 중) true — 이때의 track은 붙잡아 두었다가
+   * 같은 흐름에서 opt-in하면 보낸다. 화면의 TrackOnMount는 AnalyticsProvider보다 먼저 실행되고
+   * posthog-js는 비동기로 불러오므로, 붙잡지 않으면 첫 화면 이벤트가 사라진다.
+   * 끈 독자·확인 실패·reset·로그인 상태 변경이면 버리므로 끈 독자의 이벤트는 나가지 않는다.
+   */
+  let waiting = true;
+  let held: { event: BrowserEvent; run: number }[] = [];
 
   /** 마지막으로 시작한 로그인 상태 — 같은 상태의 중복 시작을 막는다 */
   let current: { loggedIn: boolean; userId: string | null } | null = null;
@@ -271,6 +284,14 @@ export function createAnalyticsClient(deps: AnalyticsDeps): AnalyticsClient {
 
   /** posthog 호출이 로그아웃·설정 흐름을 깨지 않게 한다 */
   const resetInstance = (instance: PostHogLike) => safely(() => instance.reset(true), undefined);
+
+  /** 지금 흐름을 멈추고 붙잡아 둔 이벤트를 버린다 */
+  function stop() {
+    generation += 1;
+    capturing = false;
+    waiting = false;
+    held = [];
+  }
 
   function load(): Promise<PostHogLike | null> {
     if (!deps.config) return Promise.resolve(null);
@@ -316,6 +337,24 @@ export function createAnalyticsClient(deps: AnalyticsDeps): AnalyticsClient {
     ph.capture(name, properties);
   }
 
+  function track(event: BrowserEvent) {
+    if (capturing) {
+      send(event);
+      return;
+    }
+    if (!waiting || held.length >= MAX_HELD || !enabled()) return;
+    held.push({ event, run: generation });
+  }
+
+  /** opt-in을 마쳤다 — 같은 흐름에서 붙잡아 둔 이벤트만 보낸다 */
+  function beginCapturing(run: number) {
+    capturing = true;
+    waiting = false;
+    const ready = held.filter((h) => h.run === run);
+    held = [];
+    for (const { event } of ready) send(event);
+  }
+
   function sendAppOpened(analyticsId: string) {
     const marker = `${analyticsId}:${kstDay(deps.now())}`;
     if (safely(() => deps.storage?.getItem(APP_OPENED_KEY), null) === marker) return;
@@ -323,13 +362,12 @@ export function createAnalyticsClient(deps: AnalyticsDeps): AnalyticsClient {
     safely(() => deps.storage?.setItem(APP_OPENED_KEY, marker), undefined);
   }
 
-  async function runLoggedIn(instance: PostHogLike, run: number, openEvents: boolean) {
-    const identity = await deps.ensureSettings();
-    if (run !== generation || !identity) return false;
-    if (identity.optedOut) {
-      instance.opt_out_capturing();
-      return false;
-    }
+  async function runLoggedIn(
+    instance: PostHogLike,
+    run: number,
+    identity: Identity,
+    openEvents: boolean
+  ) {
     const createdAt = await deps.signupCreatedAt().catch(() => null);
     if (run !== generation) return false;
     // 다른 독자로 식별된 브라우저 — opt-in 전에 끊는다(reset은 동의 상태도 되돌린다)
@@ -340,20 +378,25 @@ export function createAnalyticsClient(deps: AnalyticsDeps): AnalyticsClient {
     instance.opt_in_capturing({ captureEventName: false });
     const month = createdAt ? kstMonth(createdAt) : null;
     instance.identify(identity.analyticsId, {}, month ? { signup_month: month } : {});
-    capturing = true;
+    beginCapturing(run);
     if (openEvents) sendAppOpened(identity.analyticsId);
     return true;
   }
 
-  function runAnonymous(instance: PostHogLike) {
+  /** `entry`는 알림 표시를 지우기 전의 주소 — 지운 뒤에 읽으면 알림 유입을 알 수 없다 */
+  function runAnonymous(
+    instance: PostHogLike,
+    run: number,
+    entry: { pathname: string; search: string }
+  ) {
     if (instance._isIdentified()) resetInstance(instance);
     instance.opt_in_capturing({ captureEventName: false });
-    capturing = true;
+    beginCapturing(run);
     const anonymousId = instance.get_distinct_id();
     if (safely(() => deps.storage?.getItem(FIRST_TOUCH_KEY), null) === anonymousId) return;
-    const { pathname, search, host } = deps.location;
+    const { pathname, search } = entry;
     const firstTouch: Properties = { ...pickUtm(search) };
-    const domain = referrerDomain(deps.referrer, host);
+    const domain = referrerDomain(deps.referrer, deps.location.host);
     if (domain) firstTouch.first_referrer_domain = domain;
     firstTouch.first_screen = screenName(pathname);
     firstTouch.entry_via = entryVia(pathname, search);
@@ -367,17 +410,44 @@ export function createAnalyticsClient(deps: AnalyticsDeps): AnalyticsClient {
     userId: string | null = null
   ): Promise<void> {
     capturing = false;
-    if (!enabled()) return;
+    if (!enabled()) {
+      waiting = false;
+      held = [];
+      return;
+    }
+    // 첫 시작이면 그 전에 붙잡아 둔 이벤트를 이 흐름에 넘기고, 아니면(로그인 상태 변경) 버린다
+    if (current === null) held = held.map((h) => ({ ...h, run: generation + 1 }));
+    else held = [];
     const run = ++generation;
+    waiting = true;
     current = { loggedIn, userId };
+    const landing = { pathname: deps.location.pathname, search: deps.location.search };
     const entry = openEvents ? readNotificationEntry(deps.location.href) : null;
     if (entry) safely(() => deps.replaceUrl(entry.url), undefined);
-    const instance = await load();
-    if (!instance || run !== generation) return;
+
+    const settle = () => {
+      if (run !== generation) return;
+      waiting = false;
+      held = [];
+    };
+
+    let identity: Identity | null = null;
     if (loggedIn) {
-      if (!(await runLoggedIn(instance, run, openEvents))) return;
+      // 끈 독자에게는 posthog-js를 불러오지도 않는다(스크립트·원격 설정 요청 없음)
+      identity = await deps.ensureSettings();
+      if (run !== generation) return;
+      if (!identity || identity.optedOut) {
+        if (identity?.optedOut && ph) safely(() => ph?.opt_out_capturing(), undefined);
+        return settle();
+      }
+    }
+    const instance = await load();
+    if (run !== generation) return;
+    if (!instance) return settle();
+    if (identity) {
+      if (!(await runLoggedIn(instance, run, identity, openEvents))) return settle();
     } else {
-      runAnonymous(instance);
+      runAnonymous(instance, run, landing);
     }
     if (entry) send(entry.event);
   }
@@ -394,22 +464,21 @@ export function createAnalyticsClient(deps: AnalyticsDeps): AnalyticsClient {
       }
       return start(loggedIn, true, userId ?? null);
     },
-    track: send,
+    track,
     reset() {
-      generation += 1;
-      capturing = false;
+      stop();
       if (ph) resetInstance(ph);
       safely(() => deps.storage?.removeItem(APP_OPENED_KEY), undefined);
     },
     async setOptOut(optedOut) {
-      if (!ph) return;
       if (optedOut) {
-        generation += 1;
-        capturing = false;
-        ph.opt_out_capturing();
+        // 불러오는 중이어도 흐름을 끊어 opt-in에 이르지 않게 한다
+        stop();
+        if (ph) safely(() => ph?.opt_out_capturing(), undefined);
         return;
       }
-      await start(true, false, current?.userId ?? null);
+      // 끈 채로 시작해 posthog-js를 불러오지 않았던 독자도 다시 켜면 여기서 시작한다
+      if (current?.loggedIn) await start(true, false, current.userId);
     },
   };
 }
@@ -479,9 +548,12 @@ export function syncAnalyticsLogin(loggedIn: boolean, userId?: string | null): v
   }, undefined);
 }
 
-/** 브라우저 이벤트 — 초기화·확인 전이면 큐에 넣지 않고 버린다 */
+/**
+ * 브라우저 이벤트. 첫 화면의 TrackOnMount는 AnalyticsProvider보다 먼저 실행되므로 여기서 클라이언트를 만들고,
+ * 보낼지 정해지기 전이면 붙잡아 두었다가 opt-in 뒤에 보낸다(끈 독자·꺼진 환경이면 버린다).
+ */
 export function track(event: BrowserEvent): void {
-  browserClient?.track(event);
+  safely(() => client()?.track(event), undefined);
 }
 
 /** 로그아웃 직전에 부른다 — 식별을 끊고 하루 한 번 기록을 지운다 */
