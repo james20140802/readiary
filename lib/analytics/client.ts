@@ -248,11 +248,17 @@ export interface AnalyticsClient {
    */
   sync(loggedIn: boolean, userId?: string | null): Promise<void>;
   track(event: BrowserEvent): void;
-  /** 앱이 다시 보일 때 — 새로고침 없이 다른 날(KST)에 돌아온 독자의 app_opened를 보낸다 */
+  /**
+   * 앱이 다시 보일 때 — 5분이 지났으면 계정 설정을 다시 읽고(다른 기기에서 끈 것을 따른다),
+   * 새로고침 없이 다른 날(KST)에 돌아온 독자의 app_opened를 보낸다
+   */
   resume(): void;
   reset(): void;
   setOptOut(optedOut: boolean): Promise<void>;
 }
+
+/** 화면이 다시 보일 때 계정 설정을 다시 읽는 최소 간격 — 다른 기기에서 끈 것을 열려 있던 탭에도 적용한다 */
+const RECHECK_MS = 5 * 60_000;
 
 /** opt-in 전에 들어온 이벤트를 붙잡아 두는 최대 개수 */
 const MAX_HELD = 10;
@@ -275,6 +281,8 @@ export function createAnalyticsClient(deps: AnalyticsDeps): AnalyticsClient {
 
   /** 지금 보내고 있는 로그인 독자의 분석 ID — 익명·끈 독자·멈춘 흐름이면 null */
   let identifiedAs: string | null = null;
+  /** 계정 설정을 마지막으로 읽은 시각 */
+  let checkedAt = 0;
 
   /** 마지막으로 시작한 로그인 상태 — 같은 상태의 중복 시작을 막는다 */
   let current: { loggedIn: boolean; userId: string | null } | null = null;
@@ -447,6 +455,7 @@ export function createAnalyticsClient(deps: AnalyticsDeps): AnalyticsClient {
     let identity: Identity | null = null;
     if (loggedIn) {
       // 끈 독자에게는 posthog-js를 불러오지도 않는다(스크립트·원격 설정 요청 없음)
+      checkedAt = deps.now();
       identity = await deps.ensureSettings();
       if (run !== generation) return;
       if (!identity || identity.optedOut) {
@@ -479,7 +488,13 @@ export function createAnalyticsClient(deps: AnalyticsDeps): AnalyticsClient {
     },
     track,
     resume() {
-      if (capturing && identifiedAs) sendAppOpened(identifiedAs);
+      if (!capturing || !identifiedAs || !current?.loggedIn) return;
+      if (deps.now() - checkedAt < RECHECK_MS) {
+        sendAppOpened(identifiedAs);
+        return;
+      }
+      // 다른 기기에서 껐을 수 있다 — 설정을 다시 읽는 동안은 붙잡아 두고, 껐으면 버린다
+      start(true, true, current.userId).catch(() => {});
     },
     reset() {
       stop();

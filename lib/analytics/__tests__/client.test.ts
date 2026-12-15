@@ -191,7 +191,44 @@ describe('logged-in flow', () => {
     now = DAY2;
     client.resume();
     client.resume();
+    await flush();
     expect(ph.capture.mock.calls.filter(([n]) => n === 'app_opened')).toHaveLength(2);
+  });
+
+  it('stops sending when the reader turned analytics off on another device (checked on resume)', async () => {
+    let now = DAY1;
+    let optedOut = false;
+    const { ph, client } = setup({
+      now: () => now,
+      ensureSettings: async () => ({ analyticsId: 'Y', optedOut }),
+    });
+    await client.start(true);
+    optedOut = true;
+    now = DAY2;
+    client.resume();
+    client.track({ name: 'book_finished', has_total_pages: true });
+    await flush();
+    client.track({ name: 'recall_card_opened' });
+    const names = ph.capture.mock.calls.map(([n]) => n);
+    expect(names.filter((n) => n === 'app_opened')).toHaveLength(1);
+    expect(names).not.toContain('book_finished');
+    expect(names).not.toContain('recall_card_opened');
+    expect(ph.opt_out_capturing).toHaveBeenCalled();
+  });
+
+  it('rechecks the setting at most once per 5 minutes of resumes', async () => {
+    let now = DAY1;
+    const ensureSettings = vi.fn(async () => ({ analyticsId: 'Y', optedOut: false }));
+    const { client } = setup({ now: () => now, ensureSettings });
+    await client.start(true);
+    now = DAY1 + 4 * 60_000;
+    client.resume();
+    await flush();
+    expect(ensureSettings).toHaveBeenCalledTimes(1);
+    now = DAY1 + 6 * 60_000;
+    client.resume();
+    await flush();
+    expect(ensureSettings).toHaveBeenCalledTimes(2);
   });
 
   it('resume sends nothing for an anonymous visitor, an opted-out reader, or after logout', async () => {
@@ -203,6 +240,7 @@ describe('logged-in flow', () => {
     const off = setup({ ensureSettings: async () => ({ analyticsId: 'Y', optedOut: true }) });
     await off.client.start(true);
     off.client.resume();
+    await flush();
     expect(off.ph.capture).not.toHaveBeenCalled();
 
     let now = DAY1;
@@ -211,6 +249,7 @@ describe('logged-in flow', () => {
     out.client.reset();
     now = DAY2;
     out.client.resume();
+    await flush();
     expect(out.ph.capture.mock.calls.filter(([n]) => n === 'app_opened')).toHaveLength(1);
   });
 
