@@ -1,14 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { trackServer } from '@/lib/analytics/server';
+import { countMyBooks } from '@/lib/analytics/counts';
 import { POST } from '../route';
 vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: vi.fn() }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('@/lib/analytics/server', () => ({ trackServer: vi.fn() }));
+vi.mock('@/lib/analytics/counts', () => ({ countMyBooks: vi.fn() }));
 const id = '10000000-0000-4000-8000-000000000001';
 const rpc = vi.fn();
 const getUser = vi.fn();
 const request = (body: unknown) =>
   new Request('http://localhost/api/books/new', { method: 'POST', body: JSON.stringify(body) });
 beforeEach(() => {
+  vi.mocked(trackServer).mockClear();
   rpc.mockReset().mockResolvedValue({
     data: { book_id: 'book', user_book_id: 'shelf', replayed: false },
     error: null,
@@ -89,5 +94,38 @@ describe('atomic book registration API', () => {
     getUser.mockResolvedValue({ data: { user: null }, error: null });
     expect((await POST(request({ title: 't', author: 'a' }))).status).toBe(401);
     expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe('book_registered analytics', () => {
+  it('새로 등록한 책만 센다', async () => {
+    await POST(request({ title: 't', author: 'a', client_request_id: id }));
+    expect(trackServer).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(trackServer).mock.calls[0][0]).toBe('owner');
+    expect(vi.mocked(trackServer).mock.calls[0][2]).toEqual({ dedupeKey: 'book:shelf' });
+  });
+
+  it('재시도(replayed)와 실패는 보내지 않는다', async () => {
+    rpc.mockResolvedValue({
+      data: { book_id: 'book', user_book_id: 'shelf', replayed: true },
+      error: null,
+    });
+    await POST(request({ title: 't', author: 'a', client_request_id: id }));
+    rpc.mockResolvedValue({ data: null, error: { code: 'x' } });
+    await POST(request({ title: 't', author: 'a', client_request_id: id }));
+    expect(trackServer).not.toHaveBeenCalled();
+  });
+
+  it('source는 닫힌 목록 값만 받고 없으면 manual, n번째는 늦게 센다', async () => {
+    vi.mocked(countMyBooks).mockResolvedValue(2);
+    await POST(request({ title: 't', author: 'a', source: 'barcode' }));
+    await POST(request({ title: 't', author: 'a', source: 'evil' }));
+    const [first, second] = vi
+      .mocked(trackServer)
+      .mock.calls.map((c) => c[1] as () => Promise<unknown>);
+    expect(await first()).toEqual({ name: 'book_registered', source: 'barcode', nth_book: 2 });
+    expect(await second()).toEqual({ name: 'book_registered', source: 'manual', nth_book: 2 });
+    vi.mocked(countMyBooks).mockResolvedValue(null);
+    expect(await first()).toBeNull();
   });
 });

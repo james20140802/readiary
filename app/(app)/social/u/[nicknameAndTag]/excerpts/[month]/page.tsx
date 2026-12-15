@@ -1,5 +1,6 @@
 import { notFound, redirect } from 'next/navigation';
 import MonthlyExcerptReactions from '@/components/monthly-excerpt/MonthlyExcerptReactions';
+import TrackOnMount from '@/components/analytics/TrackOnMount';
 import MonthlyExcerptReader from '@/components/monthly-excerpt/MonthlyExcerptReader';
 import SocialTopBar from '@/components/social/SocialTopBar';
 import { isMonthKey } from '@/lib/monthly-excerpt/month';
@@ -41,6 +42,7 @@ export default async function FriendExcerptPage({ params }: Props) {
 
   return (
     <>
+      <TrackOnMount event={{ name: 'monthly_excerpt_opened', owner: 'friend' }} />
       <SocialTopBar
         title="달의 발췌집"
         back={{ href: `/social/u/${slug}/excerpts`, label: `${owner.name}의 달의 발췌집` }}

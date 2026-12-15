@@ -1,9 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { updateProgress } from '@/utils/sync';
+import { trackServer } from '@/lib/analytics/server';
+import { countMyEntries } from '@/lib/analytics/counts';
 import { POST } from '../route';
 vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: vi.fn() }));
 vi.mock('@/utils/sync', () => ({ updateProgress: vi.fn() }));
+vi.mock('@/lib/analytics/server', () => ({ trackServer: vi.fn() }));
+vi.mock('@/lib/analytics/counts', () => ({ countMyEntries: vi.fn() }));
 const id = '013b161a-70dc-4a6d-9c40-0ddf087fa2fa';
 const body = {
   client_entry_id: id,
@@ -140,5 +144,45 @@ describe('entry save request identity', () => {
     const legacy = { ...body, client_entry_id: undefined };
     expect((await POST(request(legacy))).status).toBe(200);
     expect(db.insert.mock.calls[0][0]).not.toHaveProperty('id');
+  });
+});
+
+describe('entry_saved analytics', () => {
+  it('새로 만든 기록만 센다 — 재시도·실패는 보내지 않는다', async () => {
+    database();
+    await POST(request());
+    await POST(request()); // replayed
+    expect(trackServer).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(trackServer).mock.calls[0][0]).toBe('alice');
+    expect(vi.mocked(trackServer).mock.calls[0][2]).toEqual({ dedupeKey: `entry:${id}` });
+
+    vi.mocked(trackServer).mockClear();
+    database({ userId: 'bob' });
+    await POST(request());
+    expect(trackServer).not.toHaveBeenCalled();
+  });
+
+  it('이벤트는 본문 값 없이 표시와 n번째만 담는다', async () => {
+    database();
+    vi.mocked(countMyEntries).mockResolvedValue(3);
+    await POST(request({ ...body, quote: '문장', note: '', from_page: 3 }));
+    const lazy = vi.mocked(trackServer).mock.calls[0][1] as () => Promise<unknown>;
+    expect(await lazy()).toEqual({
+      name: 'entry_saved',
+      has_quote: true,
+      has_note: false,
+      has_page: true,
+      from_photo: false,
+      nth_entry: 3,
+    });
+    vi.mocked(countMyEntries).mockResolvedValue(null);
+    expect(await lazy()).toBeNull();
+  });
+
+  it('진행률 갱신이 실패해 500이면 보내지 않는다', async () => {
+    database();
+    vi.mocked(updateProgress).mockRejectedValueOnce(new Error('sync unavailable'));
+    expect((await POST(request())).status).toBe(500);
+    expect(trackServer).not.toHaveBeenCalled();
   });
 });

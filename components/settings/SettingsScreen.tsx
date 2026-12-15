@@ -9,6 +9,7 @@ import EmailSettings from '@/components/email/EmailSettings';
 import { useTopBar } from '@/components/shell/TopBarContext';
 import { useActionLock } from '@/hooks/useActionLock';
 import { isAccountDeletionOpen } from '@/lib/account/deletion';
+import { resetAnalytics } from '@/lib/analytics/client';
 import { createSupabaseClient } from '@/lib/supabase/client';
 import { disableDevicePush } from '@/lib/push/browser';
 import { clearPwaCaches } from '@/lib/pwa/clear-caches';
@@ -19,6 +20,7 @@ import AccountDeletionSheet from './AccountDeletionSheet';
 import DiarySettings from './DiarySettings';
 import PasswordChange from './PasswordChange';
 import ProfileSettings from './ProfileSettings';
+import AnalyticsSettings from './AnalyticsSettings';
 import PushSettings from './PushSettings';
 import { AboutSection, AccountSection, FriendsSection, SETTINGS_TOC } from './Sections';
 import { SettingsLayout, SettingsSection } from './SettingsParts';
@@ -112,6 +114,7 @@ export default function SettingsScreen({
     try {
       const supabase = createSupabaseClient();
       await disableDevicePush().catch(() => {});
+      resetAnalytics();
       const { error } = await supabase.auth.signOut({ scope: 'local' });
       if (error) throw error;
       await clearPwaCaches();
@@ -136,6 +139,9 @@ export default function SettingsScreen({
         <div className="mt-8">
           <EmailSettings />
         </div>
+      </SettingsSection>
+      <SettingsSection id="analytics" title="이용 분석">
+        <AnalyticsSettings />
       </SettingsSection>
       <AccountSection
         email={email}

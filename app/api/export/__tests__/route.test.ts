@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { trackServer } from '@/lib/analytics/server';
 import { GET } from '../route';
 import { GET as GET_MONTHS } from '../months/route';
 
 vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: vi.fn() }));
+vi.mock('@/lib/analytics/server', () => ({ trackServer: vi.fn() }));
 vi.mock('@/lib/supabase/getServerUser', () => ({
   getServerUser: () => getUser(),
 }));
@@ -41,6 +43,7 @@ function from(table: string) {
 const get = (qs: string) => GET(new Request(`http://localhost/api/export?${qs}`));
 
 beforeEach(() => {
+  vi.mocked(trackServer).mockClear();
   for (const key of Object.keys(tables)) delete tables[key];
   filters.length = 0;
   getUser.mockReset().mockResolvedValue({ data: { user: { id: 'owner' } }, error: null });
@@ -203,5 +206,38 @@ describe('entry months API', () => {
   it('reports failure', async () => {
     rpc.mockResolvedValue({ data: null, error: { code: '42883' } });
     expect((await GET_MONTHS()).status).toBe(500);
+  });
+});
+
+describe('records_exported analytics', () => {
+  it('내보내기가 200일 때만 범위와 함께 센다', async () => {
+    tables.entries = { rows: [] };
+    expect((await get('scope=all')).status).toBe(200);
+    expect((await get('month=2026-12')).status).toBe(200);
+    expect(vi.mocked(trackServer).mock.calls.map((c) => c[1])).toEqual([
+      { name: 'records_exported', scope: 'all' },
+      { name: 'records_exported', scope: 'month' },
+    ]);
+    expect(vi.mocked(trackServer).mock.calls[0][2].dedupeKey).toMatch(/^export:owner:all:/);
+  });
+
+  it('책 하나 내보내기는 book, 없는 책·잘못된 범위·세션 만료는 세지 않는다', async () => {
+    tables.user_books = {
+      rows: [],
+      single: { id: bookId, is_finished: false, books: { title: '책', author: null } },
+    };
+    tables.entries = { rows: [] };
+    expect((await get(`book=${bookId}`)).status).toBe(200);
+    expect(vi.mocked(trackServer).mock.calls[0][1]).toEqual({
+      name: 'records_exported',
+      scope: 'book',
+    });
+    vi.mocked(trackServer).mockClear();
+    delete tables.user_books;
+    expect((await get(`book=${bookId}`)).status).toBe(404);
+    expect((await get('scope=nope')).status).toBe(400);
+    getUser.mockResolvedValue({ data: { user: null }, error: null });
+    expect((await get('scope=all')).status).toBe(401);
+    expect(trackServer).not.toHaveBeenCalled();
   });
 });

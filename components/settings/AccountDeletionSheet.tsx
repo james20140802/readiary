@@ -19,6 +19,7 @@ import {
 import { apiFetch, SessionExpiredError } from '@/lib/api/fetch';
 import { buildOAuthRedirectTo } from '@/lib/auth/oauthRedirect';
 import { clearPwaCaches } from '@/lib/pwa/clear-caches';
+import { resetAnalytics } from '@/lib/analytics/client';
 import { createSupabaseClient } from '@/lib/supabase/client';
 
 /** 소셜 로그인으로 다시 확인받은 뒤 이 시트를 연 채로 돌아올 곳 */
@@ -90,6 +91,7 @@ export default function AccountDeletionSheet({
       } | null;
       if (res.ok && typeof body?.purgeAfter === 'string') {
         // 서버가 이미 모든 기기에서 로그아웃시켰다 — 이 기기의 쿠키·캐시는 여기서 비운다
+        resetAnalytics();
         await createSupabaseClient()
           .auth.signOut({ scope: 'local' })
           .catch(() => {});

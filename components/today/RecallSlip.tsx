@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import clsx from 'clsx';
 import { ArrowRight } from 'lucide-react';
+import TrackLink from '@/components/analytics/TrackLink';
 import PushSeen from '@/components/PushSeen';
 import type { RecallEntry } from '@/lib/recall/fetchRecallEntry';
 import { recallKicker } from './todayCopy';
@@ -30,8 +31,9 @@ export default function RecallSlip({ recall, todayKst, reflect, desk, markSeen =
   const body = (
     <>
       {markSeen && <PushSeen kind="recall" />}
-      <Link
+      <TrackLink
         href={href}
+        event={{ name: 'recall_card_opened' }}
         aria-label={`${kicker}, ${recall.bookTitle}에서 남긴 문장 다시 읽기`}
         className="absolute inset-0 rounded-[inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
       />

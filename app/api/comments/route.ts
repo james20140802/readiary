@@ -1,4 +1,5 @@
 import { unauthorized } from '@/lib/api/auth';
+import { trackServer } from '@/lib/analytics/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { notifyEntryEvent } from '@/lib/notifications/notify';
 import { NextResponse } from 'next/server';
@@ -148,6 +149,11 @@ export async function POST(request: Request) {
 
   // 알림을 이 댓글 행에 매단다 — 댓글을 지우면 알림도 DB에서 함께 사라진다
   await notifyEntryEvent(supabase, entryId, 'comment', data.id);
+  trackServer(
+    user.id,
+    { name: 'comment_added', target: 'entry' },
+    { dedupeKey: `comment:${data.id}` }
+  );
 
   return NextResponse.json(data);
 }

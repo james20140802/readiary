@@ -1,4 +1,5 @@
 import { unauthorized } from '@/lib/api/auth';
+import { trackServer } from '@/lib/analytics/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { notifyEntryEvent, retractLikeNotification } from '@/lib/notifications/notify';
 import { NextResponse } from 'next/server';
@@ -119,6 +120,12 @@ export async function POST(request: Request) {
     if (insertError) return NextResponse.json({ error: insertError.message }, { status: 500 });
 
     await notifyEntryEvent(supabase, entryId, 'like');
+    // 좋아요 행의 id를 받지 않으므로 누른 순간으로 키를 만든다(취소 뒤 다시 누르면 새 이벤트)
+    trackServer(
+      user.id,
+      { name: 'like_added', target: 'entry' },
+      { dedupeKey: `like:entry:${entryId}:${user.id}:${Date.now()}` }
+    );
 
     return NextResponse.json({ message: 'liked', liked: true });
   }

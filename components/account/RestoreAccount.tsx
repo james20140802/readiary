@@ -11,6 +11,7 @@ import { useActionLock } from '@/hooks/useActionLock';
 import { formatRestoreDeadline } from '@/lib/account/deletion';
 import { apiFetch, SessionExpiredError } from '@/lib/api/fetch';
 import { clearPwaCaches } from '@/lib/pwa/clear-caches';
+import { resetAnalytics } from '@/lib/analytics/client';
 import { createSupabaseClient } from '@/lib/supabase/client';
 
 const RESTORE_FAILED = '탈퇴를 되돌리지 못했어요. 잠시 후 다시 시도해 주세요.';
@@ -81,6 +82,7 @@ export default function RestoreAccount({ purgeAfter, expired: initiallyExpired }
     setPending('signout');
     setError(null);
     try {
+      resetAnalytics();
       const { error: signOutError } = await createSupabaseClient().auth.signOut({
         scope: 'local',
       });

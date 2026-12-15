@@ -67,6 +67,13 @@ describe('isPersonalizedSameOriginRequest', () => {
     expect(isPersonalizedSameOriginRequest(context(path))).toBe(true);
   });
 
+  it.each(['/ingest/e/?ip=0&ver=1', '/ingest/static/array.js', '/ingest/array/phc_x/config.js'])(
+    '이용 분석 전달 경로(/ingest)는 확장자가 있어도 캐시하지 않는다: %s',
+    (path) => {
+      expect(isPersonalizedSameOriginRequest(context(path))).toBe(true);
+    }
+  );
+
   it.each([
     '/_next/static/chunks/a.js',
     '/_next/image?url=https%3A%2F%2Fsearch1.kakaocdn.net%2Fcover.jpg&w=96&q=75',

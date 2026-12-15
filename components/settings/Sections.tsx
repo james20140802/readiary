@@ -10,6 +10,7 @@ export const SETTINGS_TOC: TocItem[] = [
   { id: 'diary', label: '일기장' },
   { id: 'friends', label: '친구' },
   { id: 'push', label: '알림' },
+  { id: 'analytics', label: '이용 분석' },
   { id: 'account', label: '계정' },
   { id: 'about', label: '안내' },
 ];

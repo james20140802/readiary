@@ -224,6 +224,7 @@ export default function BookDetailContent({
 
   const { finish, busy: finishing } = useMarkAsFinished({
     userBookId: userBook.id,
+    totalPages: userBook.books.total_pages,
     action: finishAction,
     onFinish: () => {
       setIsFinished(true);

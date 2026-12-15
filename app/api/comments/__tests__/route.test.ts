@@ -1,11 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { notifyEntryEvent } from '@/lib/notifications/notify';
+import { trackServer } from '@/lib/analytics/server';
 import { DELETE, POST } from '../route';
 
 vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: vi.fn(),
 }));
+
+vi.mock('@/lib/analytics/server', () => ({ trackServer: vi.fn() }));
 
 vi.mock('@/lib/notifications/notify', () => ({
   notifyEntryEvent: vi.fn().mockResolvedValue(undefined),
@@ -96,6 +99,7 @@ const mockedNotify = vi.mocked(notifyEntryEvent);
 
 beforeEach(() => {
   mockedNotify.mockClear();
+  vi.mocked(trackServer).mockClear();
 });
 
 afterEach(() => {
@@ -375,5 +379,37 @@ describe('DELETE /api/comments', () => {
     expect(eqId).toHaveBeenCalledWith('id', 'comment-1');
     expect(eqUser).toHaveBeenCalledWith('user_id', 'user-1');
     expect(mockedNotify).not.toHaveBeenCalled();
+  });
+});
+
+describe('comment_added analytics', () => {
+  const entryId = '10000000-0000-4000-8000-000000000010';
+
+  it('새 댓글만 센다', async () => {
+    const { stub } = buildSupabaseStub();
+    mockedCreate.mockResolvedValue(stub as never);
+    await POST(postRequest({ entryId, content: '좋다' }));
+    expect(trackServer).toHaveBeenCalledWith(
+      'user-1',
+      { name: 'comment_added', target: 'entry' },
+      { dedupeKey: 'comment:comment-1' }
+    );
+  });
+
+  it('재시도로 돌려받은 기존 댓글과 실패는 세지 않는다', async () => {
+    const clientId = '20000000-0000-4000-8000-000000000020';
+    const retried = buildSupabaseStub({
+      inserted: null,
+      insertError: { message: 'dup', code: '23505' },
+      existing: { user_id: 'user-1', entry_id: entryId, parent_id: null, content: '좋다' },
+    });
+    mockedCreate.mockResolvedValue(retried.stub as never);
+    expect(
+      (await POST(postRequest({ entryId, content: '좋다', client_comment_id: clientId }))).status
+    ).toBe(200);
+    const failed = buildSupabaseStub({ inserted: null, insertError: { message: 'x' } });
+    mockedCreate.mockResolvedValue(failed.stub as never);
+    expect((await POST(postRequest({ entryId, content: '좋다' }))).status).toBe(500);
+    expect(trackServer).not.toHaveBeenCalled();
   });
 });

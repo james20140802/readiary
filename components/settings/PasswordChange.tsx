@@ -11,6 +11,7 @@ import FormAlert from '@/components/ui/FormAlert';
 import { Input } from '@/components/ui/Input';
 import PasswordInput from '@/components/auth/PasswordInput';
 import { useActionLock } from '@/hooks/useActionLock';
+import { resetAnalytics } from '@/lib/analytics/client';
 import { createSupabaseClient } from '@/lib/supabase/client';
 import { disableAccountPush, disableDevicePush } from '@/lib/push/browser';
 import { clearPwaCaches } from '@/lib/pwa/clear-caches';
@@ -254,6 +255,7 @@ export default function PasswordChange({ onClose }: { onClose: () => void }) {
     toast.success('비밀번호를 바꿨습니다. 새 비밀번호로 다시 로그인해주세요.');
     // Offline cleanup must never prevent ending the login session.
     await disableDevicePush().catch(() => {});
+    resetAnalytics();
     const { error: signOutError } = await supabase.auth.signOut();
     if (signOutError) {
       setFormError(

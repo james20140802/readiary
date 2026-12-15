@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 const UID = '11111111-2222-3333-4444-555555555555';
 
 const mocks = vi.hoisted(() => ({
+  analytics: vi.fn(),
   rpc: vi.fn(),
   list: vi.fn(),
   remove: vi.fn(),
@@ -19,6 +20,10 @@ vi.mock('@/lib/account/admin', () => ({
       select: () => ({ eq: () => ({ lte: () => ({ maybeSingle: mocks.recheck }) }) }),
     }),
   }),
+}));
+
+vi.mock('@/lib/analytics/deletion', () => ({
+  processAnalyticsDeletionQueue: mocks.analytics,
 }));
 
 import { GET } from '../route';
@@ -50,6 +55,7 @@ beforeEach(() => {
     data: b.map((name) => ({ name })),
     error: null,
   }));
+  mocks.analytics.mockResolvedValue({ deleted: 0, failed: 0 });
   mocks.deleteUser.mockResolvedValue({ error: null });
   mocks.recheck.mockResolvedValue({ data: { user_id: UID }, error: null });
 });
@@ -67,7 +73,13 @@ describe('GET /api/cron/account-deletion', () => {
   it('removes every file across pages before deleting the user', async () => {
     const res = await call();
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ purged: 1, failed: 0, pruned: 2, deferred: 0 });
+    expect(await res.json()).toEqual({
+      purged: 1,
+      failed: 0,
+      pruned: 2,
+      deferred: 0,
+      analytics_failed: 0,
+    });
     const removed = mocks.remove.mock.calls.flatMap((c) => c[0] as string[]);
     expect(removed).toHaveLength(150);
     expect(removed).toContain(`${UID}/f149.jpg`);
@@ -119,7 +131,13 @@ describe('GET /api/cron/account-deletion', () => {
       .mockReturnValue(45_001);
     const res = await call();
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ purged: 1, failed: 0, pruned: 0, deferred: 2 });
+    expect(await res.json()).toEqual({
+      purged: 1,
+      failed: 0,
+      pruned: 0,
+      deferred: 2,
+      analytics_failed: 0,
+    });
     expect(mocks.deleteUser).toHaveBeenCalledTimes(1);
     expect(mocks.deleteUser).toHaveBeenCalledWith(A);
     const marked = mocks.rpc.mock.calls
@@ -155,7 +173,13 @@ describe('GET /api/cron/account-deletion', () => {
       .mockResolvedValueOnce({ data: null, error: { message: 'x' } });
     const res = await call();
     expect(res.status).toBe(500);
-    expect(await res.json()).toEqual({ purged: 0, failed: 1, pruned: 2, deferred: 0 });
+    expect(await res.json()).toEqual({
+      purged: 0,
+      failed: 1,
+      pruned: 2,
+      deferred: 0,
+      analytics_failed: 0,
+    });
     expect(mocks.deleteUser).not.toHaveBeenCalled();
     expect(mocks.rpc).toHaveBeenCalledWith('prune_account_purges');
   });
@@ -171,14 +195,26 @@ describe('GET /api/cron/account-deletion', () => {
     mocks.recheck.mockResolvedValue({ data: null, error: null });
     const res = await call();
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ purged: 0, failed: 0, pruned: 2, deferred: 0 });
+    expect(await res.json()).toEqual({
+      purged: 0,
+      failed: 0,
+      pruned: 2,
+      deferred: 0,
+      analytics_failed: 0,
+    });
     expect(mocks.deleteUser).not.toHaveBeenCalled();
   });
 
   it('treats user-not-found as already deleted', async () => {
     mocks.deleteUser.mockResolvedValue({ error: { status: 404, code: 'user_not_found' } });
     const res = await call();
-    expect(await res.json()).toEqual({ purged: 1, failed: 0, pruned: 2, deferred: 0 });
+    expect(await res.json()).toEqual({
+      purged: 1,
+      failed: 0,
+      pruned: 2,
+      deferred: 0,
+      analytics_failed: 0,
+    });
     expect(mocks.rpc).toHaveBeenCalledWith('record_account_purge', { p_user: UID });
   });
 
@@ -207,6 +243,55 @@ describe('GET /api/cron/account-deletion', () => {
     const res = await call();
     expect(res.status).toBe(500);
     expect(mocks.deleteUser).not.toHaveBeenCalled();
+  });
+
+  it('queues the analytics deletion after recording the purge and before deleting the user', async () => {
+    await call();
+    const order = (name: string) =>
+      mocks.rpc.mock.invocationCallOrder[mocks.rpc.mock.calls.findIndex((c) => c[0] === name)];
+    expect(mocks.rpc).toHaveBeenCalledWith('enqueue_analytics_deletion', { p_user: UID });
+    expect(order('enqueue_analytics_deletion')).toBeGreaterThan(order('record_account_purge'));
+    expect(mocks.deleteUser.mock.invocationCallOrder[0]).toBeGreaterThan(
+      order('enqueue_analytics_deletion')
+    );
+  });
+
+  it('does not delete the user when queuing the analytics deletion fails', async () => {
+    mocks.rpc.mockImplementation(async (name: string) => {
+      if (name === 'claim_due_account_deletions') return { data: [UID], error: null };
+      if (name === 'enqueue_analytics_deletion') return { data: null, error: { message: 'x' } };
+      return { data: 0, error: null };
+    });
+    const res = await call();
+    expect(res.status).toBe(500);
+    expect(await res.json()).toMatchObject({ purged: 0, failed: 1 });
+    expect(mocks.deleteUser).not.toHaveBeenCalled();
+  });
+
+  it('processes the analytics queue after accounts and before pruning, without changing the status', async () => {
+    mocks.analytics.mockResolvedValue({ deleted: 1, failed: 3 });
+    const res = await call();
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ purged: 1, failed: 0, analytics_failed: 3 });
+    const pruneOrder =
+      mocks.rpc.mock.invocationCallOrder[
+        mocks.rpc.mock.calls.findIndex((c) => c[0] === 'prune_account_purges')
+      ];
+    expect(mocks.analytics).toHaveBeenCalledTimes(1);
+    expect(mocks.analytics.mock.calls[0][1]).toBeGreaterThan(0);
+    expect(mocks.analytics.mock.calls[0][1]).toBeLessThanOrEqual(50_000);
+    expect(mocks.analytics.mock.invocationCallOrder[0]).toBeLessThan(pruneOrder);
+    expect(mocks.analytics.mock.invocationCallOrder[0]).toBeGreaterThan(
+      mocks.deleteUser.mock.invocationCallOrder[0]
+    );
+  });
+
+  it('survives a throwing analytics queue', async () => {
+    mocks.analytics.mockRejectedValue(new Error('x'));
+    const res = await call();
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ purged: 1, analytics_failed: 1 });
+    expect(mocks.rpc).toHaveBeenCalledWith('prune_account_purges');
   });
 
   it('returns 503 when the service env is missing', async () => {

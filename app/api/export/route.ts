@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { trackServer } from '@/lib/analytics/server';
 import { unauthorized } from '@/lib/api/auth';
 import {
   allMarkdown,
@@ -15,6 +16,14 @@ import { getServerUser } from '@/lib/supabase/getServerUser';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/** 200을 돌려주는 내보내기만 센다. 같은 분의 같은 범위는 한 번으로 본다. */
+const trackExport = (userId: string, scope: 'all' | 'book' | 'month') =>
+  trackServer(
+    userId,
+    { name: 'records_exported', scope },
+    { dedupeKey: `export:${userId}:${scope}:${Math.floor(Date.now() / 60000)}` }
+  );
 
 const fail = (error: string, status: number) =>
   NextResponse.json({ error }, { status, headers: exportHeaders });
@@ -56,6 +65,7 @@ export async function GET(request: Request) {
     if (bookId) {
       const book = await loadBookExport(supabase, user.id, bookId, includeReflections);
       if (!book) return fail('책을 찾을 수 없어요.', 404);
+      trackExport(user.id, 'book');
       return NextResponse.json(
         {
           markdown: bookMarkdown(book),
@@ -67,9 +77,11 @@ export async function GET(request: Request) {
     }
     if (scope === 'all') {
       const books = await loadAllExport(supabase, user.id, includeReflections);
+      trackExport(user.id, 'all');
       return booksReply(allMarkdown(books), exportFileName('모든 기록'), books);
     }
     const books = await loadMonthExport(supabase, user.id, month!, includeReflections);
+    trackExport(user.id, 'month');
     return booksReply(monthMarkdown(month!, books), exportFileName(month!), books);
   } catch (error) {
     console.error('Record export failed:', (error as { code?: string })?.code ?? error);

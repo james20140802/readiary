@@ -22,6 +22,7 @@ export default function NewBookForm({ onBusyChange }: { onBusyChange?: (busy: bo
     title: string;
     author: string;
     total_pages: number | null;
+    source: 'manual';
   }>('book:manual', '/api/books/new', 'client_request_id');
   const [lastAccount, setLastAccount] = useState(creation.accountId);
   if (lastAccount !== creation.accountId) {
@@ -56,6 +57,7 @@ export default function NewBookForm({ onBusyChange }: { onBusyChange?: (busy: bo
         title,
         author,
         total_pages: totalPages.trim() === '' ? null : Number(totalPages),
+        source: 'manual',
       });
       if (!result) return;
       navigating = true;

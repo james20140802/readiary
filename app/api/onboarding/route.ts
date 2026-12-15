@@ -11,6 +11,7 @@ import { NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { classifyProfileInsertError } from '@/lib/onboarding/classifyProfileInsertError';
 import { validateNickname } from '@/lib/profile/nickname';
+import { trackServer } from '@/lib/analytics/server';
 import { PENDING_REDIRECT_KEY, readPendingRedirect } from '@/lib/auth/pendingRedirect';
 import {
   CONSENTED_AT_KEY,
@@ -132,6 +133,14 @@ export async function POST(req: Request) {
         console.error('[ONBOARDING METADATA UPDATE ERROR]', metadataError);
       }
     }
+    trackServer(
+      user.id,
+      {
+        name: 'onboarding_completed',
+        method: user.app_metadata?.provider === 'google' ? 'google' : 'email',
+      },
+      { dedupeKey: `onboarding:${user.id}` }
+    );
     return NextResponse.json(redirectTo ? { success: true, redirectTo } : { success: true });
   } catch (err) {
     console.error('[ONBOARDING ERROR]', err);

@@ -1,13 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { trackServer } from '@/lib/analytics/server';
 import { POST } from '../route';
 import { validateNickname } from '@/lib/profile/nickname';
 
 vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: vi.fn(),
 }));
+vi.mock('@/lib/analytics/server', () => ({ trackServer: vi.fn() }));
 
-type FakeUser = { id: string; user_metadata?: Record<string, unknown> } | null;
+type FakeUser = {
+  id: string;
+  user_metadata?: Record<string, unknown>;
+  app_metadata?: Record<string, unknown>;
+} | null;
 type FakeInsertError = { code?: string; message?: string } | null;
 
 /** 가입 때 남긴 약관·개인정보 동의 표식 — 이메일 가입과 가입 화면 Google 은 이걸 갖고 온다 */
@@ -335,5 +341,41 @@ describe('POST /api/onboarding', () => {
 
     expect(res.status).toBe(401);
     expect(json).toEqual({ error: 'Unauthorized', code: 'session_expired' });
+  });
+});
+
+describe('onboarding_completed analytics', () => {
+  it('프로필을 새로 만들면 가입 방식과 함께 한 번 센다', async () => {
+    const google = buildSupabaseStub({
+      user: { id: 'user-1', user_metadata: CONSENTED, app_metadata: { provider: 'google' } },
+      insertData: { id: 'user-1' },
+    });
+    vi.mocked(createSupabaseServerClient).mockResolvedValue(google.stub as never);
+    await POST(makeRequest(validBody));
+    expect(trackServer).toHaveBeenLastCalledWith(
+      'user-1',
+      { name: 'onboarding_completed', method: 'google' },
+      { dedupeKey: 'onboarding:user-1' }
+    );
+
+    const email = buildSupabaseStub({ insertData: { id: 'user-1' } });
+    vi.mocked(createSupabaseServerClient).mockResolvedValue(email.stub as never);
+    await POST(makeRequest(validBody));
+    expect(trackServer).toHaveBeenLastCalledWith(
+      'user-1',
+      { name: 'onboarding_completed', method: 'email' },
+      { dedupeKey: 'onboarding:user-1' }
+    );
+  });
+
+  it('이미 프로필이 있거나 실패하면 보내지 않는다', async () => {
+    vi.mocked(trackServer).mockClear();
+    const exists = buildSupabaseStub({ insertError: { code: '23505', message: 'profiles_pkey' } });
+    vi.mocked(createSupabaseServerClient).mockResolvedValue(exists.stub as never);
+    await POST(makeRequest(validBody));
+    const failed = buildSupabaseStub({ insertError: { code: 'XX000', message: 'boom' } });
+    vi.mocked(createSupabaseServerClient).mockResolvedValue(failed.stub as never);
+    await POST(makeRequest(validBody));
+    expect(trackServer).not.toHaveBeenCalled();
   });
 });

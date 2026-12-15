@@ -44,6 +44,7 @@ export default function KakaoBookSearchForm({
     isbn: string;
     cover_url: string;
     total_pages: number | null;
+    source: 'search' | 'barcode';
   }>('book:search', '/api/books/new', 'client_request_id');
   const [lastAccount, setLastAccount] = useState(creation.accountId);
   if (lastAccount !== creation.accountId) {
@@ -90,6 +91,8 @@ export default function KakaoBookSearchForm({
   // 늦게 도착한 바코드 결과가 그 일을 덮지 않게 버린다
   const userActs = useRef(0);
   const barcodeStartedAt = useRef(-1);
+  // 고른 책을 어떻게 찾았는지 — 바코드로 찾은 결과면 'barcode', 직접 입력·검색하면 'search'
+  const sourceRef = useRef<'search' | 'barcode'>('search');
   const userActed = () => {
     userActs.current += 1;
   };
@@ -101,6 +104,7 @@ export default function KakaoBookSearchForm({
 
   const handleSearch = () => {
     userActed();
+    sourceRef.current = 'search';
     void runSearch(query);
   };
 
@@ -108,6 +112,7 @@ export default function KakaoBookSearchForm({
   const handleBarcode = async (isbn: string) => {
     const startedAt = barcodeStartedAt.current;
     if (userActs.current !== startedAt) return;
+    sourceRef.current = 'barcode';
     setQuery(isbn);
     const found = await runSearch(isbn);
     if (userActs.current !== startedAt) return;
@@ -171,6 +176,7 @@ export default function KakaoBookSearchForm({
         isbn: selectedBook.isbn,
         cover_url: selectedBook.thumbnail,
         total_pages: total,
+        source: sourceRef.current,
       });
       if (!result) return;
       navigating = true;
@@ -213,6 +219,7 @@ export default function KakaoBookSearchForm({
           value={query}
           onChange={(v) => {
             userActed();
+            sourceRef.current = 'search';
             setQuery(v);
             setHasSearched(false);
             setBarcodeMessage(null);

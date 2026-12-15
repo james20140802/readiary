@@ -7,6 +7,7 @@ import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
+import { resetAnalytics } from '@/lib/analytics/client';
 import { createSupabaseClient } from '@/lib/supabase/client';
 import { disableAccountPush, disableDevicePush } from '@/lib/push/browser';
 import { clearPwaCaches } from '@/lib/pwa/clear-caches';
@@ -96,6 +97,7 @@ export default function UpdatePasswordPage() {
       // 재설정은 계정 탈취 뒤 되찾는 길이기도 하다 — 다른 기기의 세션까지 모두 끊는다(global)
       // Offline cleanup must never prevent ending the login session.
       await disableDevicePush().catch(() => {});
+      resetAnalytics();
       const { error: signOutError } = await supabase.auth.signOut();
       if (signOutError) {
         setFormError(

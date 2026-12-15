@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import clsx from 'clsx';
 import Button from '@/components/ui/Button';
+import TrackLink from '@/components/analytics/TrackLink';
+import TrackOnMount from '@/components/analytics/TrackOnMount';
 import LandingWritingPad from './LandingWritingPad';
 import LandingAgainStage from './LandingAgainStage';
 import LandingFooter from './LandingFooter';
@@ -32,6 +34,7 @@ const MONTHS = [
 export default function Landing() {
   return (
     <div className={s.root}>
+      <TrackOnMount event={{ name: 'landing_viewed' }} />
       <nav className={s.nav} aria-label="첫 화면 메뉴">
         <Link href="/" prefetch={false} className={s.wordmark}>
           Readiary
@@ -60,7 +63,9 @@ export default function Landing() {
             </p>
             <div className={s.ctas}>
               <Button asChild size="lg" className={CTA}>
-                <Link href="/signup">기록 시작하기</Link>
+                <TrackLink href="/signup" event={{ name: 'start_clicked', position: 'hero' }}>
+                  기록 시작하기
+                </TrackLink>
               </Button>
               <Button asChild size="lg" variant="secondary" className={CTA}>
                 <a href="#look">둘러보기</a>
@@ -221,7 +226,9 @@ export default function Landing() {
           <p className={clsx(s.lead, s.center)}>가입은 메일 주소 하나면 돼요.</p>
           <div className={s.ctas}>
             <Button asChild size="lg" className={CTA}>
-              <Link href="/signup">기록 시작하기</Link>
+              <TrackLink href="/signup" event={{ name: 'start_clicked', position: 'footer' }}>
+                기록 시작하기
+              </TrackLink>
             </Button>
           </div>
         </div>

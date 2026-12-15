@@ -4,6 +4,8 @@ import { hasEntryContent, isFutureKSTDate } from '@/lib/entries/validation';
 import { updateProgress } from '@/utils/sync';
 import { NextResponse } from 'next/server';
 import { isEntryRequestId } from '@/lib/entries/saveRequest';
+import { trackServer } from '@/lib/analytics/server';
+import { countMyEntries } from '@/lib/analytics/counts';
 
 export async function POST(req: Request) {
   try {
@@ -99,6 +101,23 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Failed to create entry' }, { status: 500 });
     }
     await updateProgress(userBook.book_id, user.id);
+    // 새로 만든 기록만 센다(replayed 분기는 위에서 이미 돌아갔다). n번째는 응답 뒤에 센다.
+    const hasText = (v: unknown) => typeof v === 'string' && v.trim() !== '';
+    const flags = {
+      has_quote: hasText(quote),
+      has_note: hasText(note),
+      has_page: normFrom != null || normTo != null,
+    };
+    trackServer(
+      user.id,
+      async () => {
+        const nth = await countMyEntries(supabase, user.id);
+        return nth == null
+          ? null
+          : { name: 'entry_saved', ...flags, from_photo: false, nth_entry: nth };
+      },
+      { dedupeKey: `entry:${created.id}` }
+    );
     return NextResponse.json({ id: created.id });
   } catch (error) {
     console.error('Unexpected error in POST /api/entries/new:', error);
