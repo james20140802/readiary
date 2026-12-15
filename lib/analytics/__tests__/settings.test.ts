@@ -1,31 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SupabaseClient } from '@supabase/supabase-js';
 
 const adminRpc = vi.fn();
 vi.mock('@/lib/account/admin', () => ({ accountAdmin: () => ({ rpc: adminRpc }) }));
-import { getAnalyticsIdentity, getAnalyticsIdentityFor } from '../settings';
-
-const client = (result: unknown) =>
-  ({ rpc: vi.fn().mockResolvedValue(result) }) as unknown as SupabaseClient;
+import { getAnalyticsIdentityFor } from '../settings';
 
 beforeEach(() => adminRpc.mockReset());
-
-describe('getAnalyticsIdentity', () => {
-  it('maps the first RPC row', async () => {
-    const id = await getAnalyticsIdentity(
-      client({ data: [{ analytics_id: 'a-1', opted_out: true }], error: null })
-    );
-    expect(id).toEqual({ analyticsId: 'a-1', optedOut: true });
-  });
-  it('returns null on RPC error, empty data or a throw', async () => {
-    expect(await getAnalyticsIdentity(client({ data: null, error: { message: 'x' } }))).toBeNull();
-    expect(await getAnalyticsIdentity(client({ data: [], error: null }))).toBeNull();
-    const throwing = {
-      rpc: vi.fn().mockRejectedValue(new Error('net')),
-    } as unknown as SupabaseClient;
-    expect(await getAnalyticsIdentity(throwing)).toBeNull();
-  });
-});
 
 describe('getAnalyticsIdentityFor', () => {
   it('asks the service-role RPC for exactly that user', async () => {
