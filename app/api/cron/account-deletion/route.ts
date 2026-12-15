@@ -12,8 +12,8 @@ const PAGE = 100;
 const ACCOUNT_PURGE_BATCH = 50;
 /** 이 시간이 지나면 새 계정을 시작하지 않는다 — 시작한 계정은 maxDuration(60초) 안에 끝낼 여유를 둔다. */
 const ACCOUNT_PURGE_TIME_BUDGET_MS = 45_000;
-/** 분석 삭제 요청에 줄 수 있는 최대 시간. maxDuration(60초) 안에서 정리 여유를 남긴다. */
-const ANALYTICS_TIME_BUDGET_MS = 55_000;
+/** 분석 삭제 요청은 시작부터 이 시각까지만 — maxDuration(60초) 전에 정리(prune)와 응답에 10초를 남긴다. */
+const ANALYTICS_TIME_BUDGET_MS = 50_000;
 
 function reply(data: unknown, status = 200) {
   return Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });

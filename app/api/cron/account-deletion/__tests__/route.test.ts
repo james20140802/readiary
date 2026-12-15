@@ -279,7 +279,7 @@ describe('GET /api/cron/account-deletion', () => {
       ];
     expect(mocks.analytics).toHaveBeenCalledTimes(1);
     expect(mocks.analytics.mock.calls[0][1]).toBeGreaterThan(0);
-    expect(mocks.analytics.mock.calls[0][1]).toBeLessThanOrEqual(55_000);
+    expect(mocks.analytics.mock.calls[0][1]).toBeLessThanOrEqual(50_000);
     expect(mocks.analytics.mock.invocationCallOrder[0]).toBeLessThan(pruneOrder);
     expect(mocks.analytics.mock.invocationCallOrder[0]).toBeGreaterThan(
       mocks.deleteUser.mock.invocationCallOrder[0]
