@@ -61,7 +61,8 @@ export async function processAnalyticsDeletionQueue(
   let deleted = 0;
   let failed = 0;
   for (const row of (data ?? []) as Row[]) {
-    const remaining = budgetMs - (performance.now() - startedAt);
+    // AbortSignal.timeout은 정수만 받는다(소수면 RangeError로 요청 전에 실패한다)
+    const remaining = Math.floor(budgetMs - (performance.now() - startedAt));
     if (remaining <= 0) break;
 
     let outcome: Outcome;

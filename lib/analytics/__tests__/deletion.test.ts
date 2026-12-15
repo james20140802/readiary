@@ -198,6 +198,14 @@ describe('processAnalyticsDeletionQueue', () => {
     expect(m.upd).not.toHaveBeenCalled();
   });
 
+  it('still sends the request when the remaining budget has fractional milliseconds', async () => {
+    const times = [0, 45_000.1]; // 시작 → 첫 행: 남은 시간 4999.9ms
+    vi.spyOn(performance, 'now').mockImplementation(() => times.shift() ?? 45_000.1);
+    m.limit.mockResolvedValue({ data: [{ analytics_id: A, attempts: 0 }], error: null });
+    expect(await processAnalyticsDeletionQueue(db, 50_000)).toEqual({ deleted: 1, failed: 0 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('handles at most 50 rows per run', async () => {
     const rows = Array.from({ length: 50 }, (_, i) => ({
       analytics_id: `id-${i}`,
