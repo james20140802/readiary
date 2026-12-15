@@ -99,15 +99,27 @@ describe('바코드를 읽는 사이 사용자가 다른 책을 골랐을 때', 
 });
 
 describe('등록 요청의 source', () => {
+  // 쪽수 조회가 늦게 끝나는 기기(느린 CI)를 흉내 낸다 — 그동안 등록 버튼은 보이지만 눌리지 않는다
+  const slowPages = () =>
+    vi
+      .mocked(apiFetch)
+      .mockImplementation(
+        () =>
+          new Promise((resolve) =>
+            setTimeout(() => resolve(new Response(JSON.stringify({ totalPages: 300 }))), 30)
+          )
+      );
   const register = async () => {
-    fireEvent.click(await screen.findByRole('button', { name: '책장에 꽂기' }));
+    const button = await screen.findByRole('button', { name: '책장에 꽂기' });
+    await waitFor(() => expect(button).toHaveProperty('disabled', false));
+    fireEvent.click(button);
     await waitFor(() => expect(submit).toHaveBeenCalled());
     return submit.mock.calls[0][0];
   };
 
   it('바코드로 찾은 책은 barcode', async () => {
     submit.mockReset().mockResolvedValue(null);
-    vi.mocked(apiFetch).mockResolvedValue(new Response(JSON.stringify({ totalPages: 300 })));
+    slowPages();
     render(h(KakaoBookSearchForm));
     act(() => barcode.onStart?.());
     vi.mocked(searchBook).mockResolvedValueOnce([book('바코드 책', '9791160407273')]);
@@ -117,7 +129,7 @@ describe('등록 요청의 source', () => {
 
   it('직접 검색해 고른 책은 search', async () => {
     submit.mockReset().mockResolvedValue(null);
-    vi.mocked(apiFetch).mockResolvedValue(new Response(JSON.stringify({ totalPages: 300 })));
+    slowPages();
     render(h(KakaoBookSearchForm));
     await searchFor('검색한 책', '9788936434267');
     fireEvent.click(screen.getByRole('button', { name: /검색한 책/ }));
