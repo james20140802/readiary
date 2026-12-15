@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, type ReactNode } from 'react';
-import { syncAnalyticsLogin } from '@/lib/analytics/client';
+import { resumeAnalytics, syncAnalyticsLogin } from '@/lib/analytics/client';
 import { analyticsClientConfig } from '@/lib/analytics/config';
 import { createSupabaseClient } from '@/lib/supabase/client';
 
@@ -39,6 +39,16 @@ export default function AnalyticsProvider({
       /* Supabase를 만들 수 없으면 서버 prop만 따른다 */
     }
     return () => unsubscribe();
+  }, []);
+
+  // 새로고침 없이 다른 날 돌아온 독자도 그날의 app_opened를 남기게 한다(하루 한 번은 클라이언트가 지킨다)
+  useEffect(() => {
+    if (!analyticsClientConfig()) return;
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') resumeAnalytics();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
   }, []);
 
   return <>{children}</>;

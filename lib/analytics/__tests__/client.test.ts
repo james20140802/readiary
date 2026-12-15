@@ -182,6 +182,38 @@ describe('logged-in flow', () => {
     expect(first.ph.capture.mock.calls.filter(([n]) => n === 'app_opened')).toHaveLength(2);
   });
 
+  it('sends app_opened again when the app comes back on a new KST day without reloading', async () => {
+    let now = DAY1;
+    const { ph, client } = setup({ now: () => now });
+    await client.start(true);
+    client.resume();
+    expect(ph.capture.mock.calls.filter(([n]) => n === 'app_opened')).toHaveLength(1);
+    now = DAY2;
+    client.resume();
+    client.resume();
+    expect(ph.capture.mock.calls.filter(([n]) => n === 'app_opened')).toHaveLength(2);
+  });
+
+  it('resume sends nothing for an anonymous visitor, an opted-out reader, or after logout', async () => {
+    const anon = setup({ now: () => DAY2 });
+    await anon.client.start(false);
+    anon.client.resume();
+    expect(anon.ph.capture.mock.calls.filter(([n]) => n === 'app_opened')).toHaveLength(0);
+
+    const off = setup({ ensureSettings: async () => ({ analyticsId: 'Y', optedOut: true }) });
+    await off.client.start(true);
+    off.client.resume();
+    expect(off.ph.capture).not.toHaveBeenCalled();
+
+    let now = DAY1;
+    const out = setup({ now: () => now });
+    await out.client.start(true);
+    out.client.reset();
+    now = DAY2;
+    out.client.resume();
+    expect(out.ph.capture.mock.calls.filter(([n]) => n === 'app_opened')).toHaveLength(1);
+  });
+
   it('logout then another account: reset clears the day key and the next identify is clean', async () => {
     const { ph, storage, deps, client } = setup();
     await client.start(true);
@@ -528,6 +560,7 @@ describe('scrubCapture (before_send)', () => {
       $session_entry_url: 'https://www.readiary.net/other?utm_source=a',
       $session_entry_pathname: 'other',
       $session_entry_referrer: '$direct',
+      $geoip_disable: true,
     });
     expect(out?.$set).toEqual({});
     expect(out?.$set_once).toEqual({
@@ -569,6 +602,7 @@ describe('scrubCapture (before_send)', () => {
       $session_entry_utm_source: 'insta',
       $session_entry_utm_medium: 'bio',
       $session_entry_utm_campaign: 'launch',
+      $geoip_disable: true,
     });
     expect(out?.$set_once).toEqual({ $initial_utm_source: 'insta' });
   });
@@ -614,6 +648,11 @@ describe('scrubCapture (before_send)', () => {
       $geoip_disable: true,
     });
     expect(out?.$set_once).toEqual({});
+  });
+
+  it('marks every event as no-GeoIP even after reset(true) cleared the super property', () => {
+    const out = scrubCapture(base({ properties: { $lib: 'web' } }), 'www.readiary.net');
+    expect(out?.properties.$geoip_disable).toBe(true);
   });
 
   it('drops events outside the allow list', () => {

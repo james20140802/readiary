@@ -190,10 +190,15 @@ function scrubProps(props: Properties | undefined, selfHost: string): Properties
 /**
  * `before_send` — 허용 목록 밖의 이벤트는 버리고, 주소는 화면 이름으로, 리퍼러는 도메인으로 바꾸고 IP를 지운다.
  * PostHog가 붙이는 `$initial_*`·`$session_entry_*` 주소도 같은 규칙으로 바꾼다.
+ * 모든 이벤트에 `$geoip_disable`을 붙여 PostHog가 위치를 찾지 않게 한다.
  */
 export function scrubCapture(cr: CaptureResult, selfHost: string): CaptureResult | null {
   if (!ALLOWED_EVENTS.has(cr.event)) return null;
-  const out: CaptureResult = { ...cr, properties: scrubProps(cr.properties, selfHost) ?? {} };
+  // reset(true)가 등록해 둔 $geoip_disable까지 지우므로 보낼 때마다 다시 붙인다
+  const out: CaptureResult = {
+    ...cr,
+    properties: { ...scrubProps(cr.properties, selfHost), $geoip_disable: true },
+  };
   if (cr.$set) out.$set = scrubProps(cr.$set, selfHost);
   if (cr.$set_once) out.$set_once = scrubProps(cr.$set_once, selfHost);
   return out;
@@ -243,6 +248,8 @@ export interface AnalyticsClient {
    */
   sync(loggedIn: boolean, userId?: string | null): Promise<void>;
   track(event: BrowserEvent): void;
+  /** 앱이 다시 보일 때 — 새로고침 없이 다른 날(KST)에 돌아온 독자의 app_opened를 보낸다 */
+  resume(): void;
   reset(): void;
   setOptOut(optedOut: boolean): Promise<void>;
 }
@@ -265,6 +272,9 @@ export function createAnalyticsClient(deps: AnalyticsDeps): AnalyticsClient {
    */
   let waiting = true;
   let held: { event: BrowserEvent; run: number }[] = [];
+
+  /** 지금 보내고 있는 로그인 독자의 분석 ID — 익명·끈 독자·멈춘 흐름이면 null */
+  let identifiedAs: string | null = null;
 
   /** 마지막으로 시작한 로그인 상태 — 같은 상태의 중복 시작을 막는다 */
   let current: { loggedIn: boolean; userId: string | null } | null = null;
@@ -289,6 +299,7 @@ export function createAnalyticsClient(deps: AnalyticsDeps): AnalyticsClient {
   function stop() {
     generation += 1;
     capturing = false;
+    identifiedAs = null;
     waiting = false;
     held = [];
   }
@@ -379,6 +390,7 @@ export function createAnalyticsClient(deps: AnalyticsDeps): AnalyticsClient {
     const month = createdAt ? kstMonth(createdAt) : null;
     instance.identify(identity.analyticsId, {}, month ? { signup_month: month } : {});
     beginCapturing(run);
+    identifiedAs = identity.analyticsId;
     if (openEvents) sendAppOpened(identity.analyticsId);
     return true;
   }
@@ -410,6 +422,7 @@ export function createAnalyticsClient(deps: AnalyticsDeps): AnalyticsClient {
     userId: string | null = null
   ): Promise<void> {
     capturing = false;
+    identifiedAs = null;
     if (!enabled()) {
       waiting = false;
       held = [];
@@ -465,6 +478,9 @@ export function createAnalyticsClient(deps: AnalyticsDeps): AnalyticsClient {
       return start(loggedIn, true, userId ?? null);
     },
     track,
+    resume() {
+      if (capturing && identifiedAs) sendAppOpened(identifiedAs);
+    },
     reset() {
       stop();
       if (ph) resetInstance(ph);
@@ -554,6 +570,11 @@ export function syncAnalyticsLogin(loggedIn: boolean, userId?: string | null): v
  */
 export function track(event: BrowserEvent): void {
   safely(() => client()?.track(event), undefined);
+}
+
+/** AnalyticsProvider가 화면이 다시 보일 때 부른다(설치형 PWA를 다시 열거나 탭으로 돌아올 때) */
+export function resumeAnalytics(): void {
+  safely(() => browserClient?.resume(), undefined);
 }
 
 /** 로그아웃 직전에 부른다 — 식별을 끊고 하루 한 번 기록을 지운다 */
