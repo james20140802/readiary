@@ -20,6 +20,7 @@ import AccountDeletionSheet from './AccountDeletionSheet';
 import DiarySettings from './DiarySettings';
 import PasswordChange from './PasswordChange';
 import ProfileSettings from './ProfileSettings';
+import AnalyticsSettings from './AnalyticsSettings';
 import PushSettings from './PushSettings';
 import { AboutSection, AccountSection, FriendsSection, SETTINGS_TOC } from './Sections';
 import { SettingsLayout, SettingsSection } from './SettingsParts';
@@ -138,6 +139,9 @@ export default function SettingsScreen({
         <div className="mt-8">
           <EmailSettings />
         </div>
+      </SettingsSection>
+      <SettingsSection id="analytics" title="이용 분석">
+        <AnalyticsSettings />
       </SettingsSection>
       <AccountSection
         email={email}
