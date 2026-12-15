@@ -9,6 +9,7 @@ import EmailSettings from '@/components/email/EmailSettings';
 import { useTopBar } from '@/components/shell/TopBarContext';
 import { useActionLock } from '@/hooks/useActionLock';
 import { isAccountDeletionOpen } from '@/lib/account/deletion';
+import { resetAnalytics } from '@/lib/analytics/client';
 import { createSupabaseClient } from '@/lib/supabase/client';
 import { disableDevicePush } from '@/lib/push/browser';
 import { clearPwaCaches } from '@/lib/pwa/clear-caches';
@@ -112,6 +113,7 @@ export default function SettingsScreen({
     try {
       const supabase = createSupabaseClient();
       await disableDevicePush().catch(() => {});
+      resetAnalytics();
       const { error } = await supabase.auth.signOut({ scope: 'local' });
       if (error) throw error;
       await clearPwaCaches();

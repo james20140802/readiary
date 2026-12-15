@@ -1,0 +1,403 @@
+import type { CaptureResult, PostHogConfig, Properties } from 'posthog-js';
+import { createSupabaseClient } from '@/lib/supabase/client';
+import { analyticsClientConfig } from './config';
+import type { BrowserEvent } from './events';
+import { entryVia, pickUtm, referrerDomain, screenName, scrubUrl } from './normalize';
+
+/**
+ * 브라우저 이용 분석(posthog-js) — 설계 문서 「사람을 알아보는 방식」「동의 방식」「URL과 자동 속성」.
+ *
+ * - 꺼져 있으면(개발·프리뷰·시행 전·키 없음) 아무것도 하지 않는다. GPC 신호가 있으면 초기화하지 않는다.
+ * - 초기화는 opt-out 상태로 한다. 로그인한 독자는 DB의 끄기 설정을 확인한 뒤에만 opt-in 한다 —
+ *   다른 기기에서 끈 독자가 새 기기에 로그인해도 첫 화면부터 아무것도 나가지 않는다.
+ * - posthog-js는 끄지 않은 독자에게만, 필요할 때 동적으로 불러온다.
+ *
+ * 흐름은 주입 가능한 의존성(`AnalyticsDeps`)으로 만들고, 아래 모듈 함수들이 브라우저 기본값으로 감싼다.
+ */
+
+/** 여기서 쓰는 posthog-js 메서드 */
+export interface PostHogLike {
+  init(key: string, config: Partial<PostHogConfig>): unknown;
+  capture(event: string, properties?: Properties): unknown;
+  identify(id: string, set?: Properties, setOnce?: Properties): void;
+  reset(): void;
+  opt_in_capturing(options?: { captureEventName?: string | null | false }): void;
+  opt_out_capturing(): void;
+  get_distinct_id(): string;
+  _isIdentified(): boolean;
+  setPersonProperties(set?: Properties, setOnce?: Properties): void;
+}
+
+type KeyValueStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+type Identity = { analyticsId: string; optedOut: boolean };
+type DisplayMode = 'standalone' | 'browser';
+type DeviceType = 'mobile' | 'tablet' | 'desktop';
+
+export interface AnalyticsDeps {
+  config: { key: string } | null;
+  loadPostHog(): Promise<PostHogLike>;
+  /** RPC `ensure_analytics_settings` — 어떤 오류든 null */
+  ensureSettings(): Promise<Identity | null>;
+  /** 로그인한 계정의 가입 시각(ISO). 모르면 null */
+  signupCreatedAt(): Promise<string | null>;
+  storage: KeyValueStorage | null;
+  location: { href: string; pathname: string; search: string; host: string };
+  referrer: string;
+  /** 주소창만 바꾼다(history.replaceState) */
+  replaceUrl(url: string): void;
+  gpc: boolean;
+  displayMode: DisplayMode;
+  deviceType: DeviceType;
+  now(): number;
+}
+
+/** 하루 한 번 `app_opened` — 값은 `분석ID:YYYY-MM-DD`(KST) */
+export const APP_OPENED_KEY = 'ra:app_opened';
+/** 첫 유입 속성을 보낸 익명 ID — 같은 익명 방문자에게 화면마다 다시 보내지 않는다 */
+const FIRST_TOUCH_KEY = 'ra:first_touch';
+
+const BROWSER_EVENT_NAMES: ReadonlySet<string> = new Set<BrowserEvent['name']>([
+  'landing_viewed',
+  'start_clicked',
+  'signup_started',
+  'book_finished',
+  'app_opened',
+  'recall_card_opened',
+  'monthly_excerpt_opened',
+  'notification_opened',
+]);
+/** 식별(익명 기록 잇기)과 첫 유입 속성을 싣는 내부 이벤트만 더 허용한다 */
+const ALLOWED_EVENTS = new Set([...BROWSER_EVENT_NAMES, '$identify', '$set']);
+
+/** 광고 클릭 식별자·UTM 나머지 — 처리방침상 UTM 세 개만 남긴다 */
+const DROPPED_KEYS = new Set([
+  '$ip',
+  'title',
+  '$title',
+  'utm_content',
+  'utm_term',
+  'gclid',
+  'gad_source',
+  'gclsrc',
+  'dclid',
+  'gbraid',
+  'wbraid',
+  'fbclid',
+  'msclkid',
+  'twclid',
+  'li_fat_id',
+  'mc_cid',
+  'igshid',
+  'ttclid',
+  'rdt_cid',
+  'epik',
+  'qclid',
+  'sccid',
+  'irclid',
+  '_kx',
+]);
+
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+
+export function kstDay(ms: number): string {
+  return new Date(ms + KST_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+export function kstMonth(iso: string): string | null {
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? new Date(ms + KST_OFFSET_MS).toISOString().slice(0, 7) : null;
+}
+
+export function displayModeOf(signals: {
+  standaloneMedia: boolean;
+  iosStandalone?: boolean;
+}): DisplayMode {
+  return signals.standaloneMedia || signals.iosStandalone === true ? 'standalone' : 'browser';
+}
+
+/** iPad Safari는 데스크톱 UA(Macintosh)를 보내므로 터치 지점 수로 가른다 */
+export function deviceTypeOf(userAgent: string, maxTouchPoints: number): DeviceType {
+  if (/iPad|Tablet/i.test(userAgent)) return 'tablet';
+  if (/Macintosh/.test(userAgent) && maxTouchPoints > 1) return 'tablet';
+  if (/Android/i.test(userAgent)) return /Mobile/i.test(userAgent) ? 'mobile' : 'tablet';
+  if (/iPhone|iPod|Mobi/i.test(userAgent)) return 'mobile';
+  return 'desktop';
+}
+
+function scrubProps(props: Properties | undefined, selfHost: string): Properties | undefined {
+  if (!props) return props;
+  const out: Properties = {};
+  for (const [key, value] of Object.entries(props)) {
+    const bare = key.replace(/^\$initial_/, '').replace(/^initial_/, '');
+    if (DROPPED_KEYS.has(key) || DROPPED_KEYS.has(bare)) continue;
+    if (typeof value === 'string' && key.startsWith('$')) {
+      if (/(^|_)url$/.test(key)) {
+        out[key] = scrubUrl(value);
+        continue;
+      }
+      if (/referrer$/.test(key)) {
+        out[key] = referrerDomain(value, selfHost) ?? '$direct';
+        continue;
+      }
+      if (/pathname$/.test(key)) {
+        out[key] = screenName(value);
+        continue;
+      }
+    }
+    out[key] = value;
+  }
+  return out;
+}
+
+/**
+ * `before_send` — 허용 목록 밖의 이벤트는 버리고, 주소는 화면 이름으로, 리퍼러는 도메인으로 바꾸고 IP를 지운다.
+ * PostHog가 붙이는 `$initial_*`·`$session_entry_*` 주소도 같은 규칙으로 바꾼다.
+ */
+export function scrubCapture(cr: CaptureResult, selfHost: string): CaptureResult | null {
+  if (!ALLOWED_EVENTS.has(cr.event)) return null;
+  const out: CaptureResult = { ...cr, properties: scrubProps(cr.properties, selfHost) ?? {} };
+  if (cr.$set) out.$set = scrubProps(cr.$set, selfHost);
+  if (cr.$set_once) out.$set_once = scrubProps(cr.$set_once, selfHost);
+  return out;
+}
+
+type NotificationEntry = Extract<BrowserEvent, { name: 'notification_opened' }>;
+
+/** `?from=push` 또는 `?from=email[&kind=news]` — 읽은 표시만 지운 주소도 함께 돌려준다 */
+function readNotificationEntry(href: string): { event: NotificationEntry; url: string } | null {
+  let url: URL;
+  try {
+    url = new URL(href);
+  } catch {
+    return null;
+  }
+  const from = url.searchParams.get('from');
+  let event: NotificationEntry;
+  if (from === 'push') {
+    event = { name: 'notification_opened', channel: 'push' };
+  } else if (from === 'email') {
+    const kind = url.searchParams.get('kind');
+    event =
+      kind === 'news'
+        ? { name: 'notification_opened', channel: 'email', kind }
+        : { name: 'notification_opened', channel: 'email' };
+    if (kind === 'news') url.searchParams.delete('kind');
+  } else {
+    return null;
+  }
+  url.searchParams.delete('from');
+  return { event, url: `${url.pathname}${url.search}${url.hash}` };
+}
+
+function safely<T>(fn: () => T, fallback: T): T {
+  try {
+    return fn();
+  } catch {
+    return fallback;
+  }
+}
+
+export interface AnalyticsClient {
+  start(loggedIn: boolean): Promise<void>;
+  track(event: BrowserEvent): void;
+  reset(): void;
+  setOptOut(optedOut: boolean): Promise<void>;
+}
+
+export function createAnalyticsClient(deps: AnalyticsDeps): AnalyticsClient {
+  let ph: PostHogLike | null = null;
+  let loading: Promise<PostHogLike | null> | null = null;
+  /** opt-in을 마친 뒤에만 true — 그 전의 track은 버린다 */
+  let capturing = false;
+  /** 로그인 상태가 바뀌거나 reset되면 진행 중인 흐름을 버린다 */
+  let generation = 0;
+
+  const enabled = () => deps.config !== null && !deps.gpc;
+
+  function load(): Promise<PostHogLike | null> {
+    if (!deps.config) return Promise.resolve(null);
+    const key = deps.config.key;
+    loading ??= deps
+      .loadPostHog()
+      .then((instance) => {
+        instance.init(key, {
+          api_host: '/ingest',
+          ui_host: 'https://eu.posthog.com',
+          persistence: 'localStorage',
+          autocapture: false,
+          capture_pageview: false,
+          capture_pageleave: false,
+          disable_session_recording: true,
+          disable_surveys: true,
+          advanced_disable_flags: true,
+          respect_dnt: true,
+          opt_out_capturing_by_default: true,
+          before_send: (cr) => scrubCapture(cr, deps.location.host),
+        });
+        ph = instance;
+        return instance;
+      })
+      .catch(() => null);
+    return loading;
+  }
+
+  function send(event: BrowserEvent) {
+    if (!ph || !capturing) return;
+    const { name, ...properties } = event;
+    ph.capture(name, properties);
+  }
+
+  function sendAppOpened(analyticsId: string) {
+    const marker = `${analyticsId}:${kstDay(deps.now())}`;
+    if (safely(() => deps.storage?.getItem(APP_OPENED_KEY), null) === marker) return;
+    send({ name: 'app_opened', display_mode: deps.displayMode, device_type: deps.deviceType });
+    safely(() => deps.storage?.setItem(APP_OPENED_KEY, marker), undefined);
+  }
+
+  async function runLoggedIn(instance: PostHogLike, run: number, openEvents: boolean) {
+    const identity = await deps.ensureSettings();
+    if (run !== generation || !identity) return false;
+    if (identity.optedOut) {
+      instance.opt_out_capturing();
+      return false;
+    }
+    const createdAt = await deps.signupCreatedAt().catch(() => null);
+    if (run !== generation) return false;
+    // 다른 독자로 식별된 브라우저 — opt-in 전에 끊는다(reset은 동의 상태도 되돌린다)
+    if (instance._isIdentified() && instance.get_distinct_id() !== identity.analyticsId) {
+      instance.reset();
+    }
+    // $identify(익명 기록 잇기)도 opt-out 중에는 버려지므로 opt-in을 먼저 한다
+    instance.opt_in_capturing({ captureEventName: false });
+    const month = createdAt ? kstMonth(createdAt) : null;
+    instance.identify(identity.analyticsId, {}, month ? { signup_month: month } : {});
+    capturing = true;
+    if (openEvents) sendAppOpened(identity.analyticsId);
+    return true;
+  }
+
+  function runAnonymous(instance: PostHogLike) {
+    if (instance._isIdentified()) instance.reset();
+    instance.opt_in_capturing({ captureEventName: false });
+    capturing = true;
+    const anonymousId = instance.get_distinct_id();
+    if (safely(() => deps.storage?.getItem(FIRST_TOUCH_KEY), null) === anonymousId) return;
+    const { pathname, search, host } = deps.location;
+    const firstTouch: Properties = { ...pickUtm(search) };
+    const domain = referrerDomain(deps.referrer, host);
+    if (domain) firstTouch.first_referrer_domain = domain;
+    firstTouch.first_screen = screenName(pathname);
+    firstTouch.entry_via = entryVia(pathname, search);
+    instance.setPersonProperties(undefined, firstTouch);
+    safely(() => deps.storage?.setItem(FIRST_TOUCH_KEY, anonymousId), undefined);
+  }
+
+  async function start(loggedIn: boolean, openEvents = true): Promise<void> {
+    if (!enabled()) return;
+    const run = ++generation;
+    capturing = false;
+    const entry = openEvents ? readNotificationEntry(deps.location.href) : null;
+    if (entry) safely(() => deps.replaceUrl(entry.url), undefined);
+    const instance = await load();
+    if (!instance || run !== generation) return;
+    if (loggedIn) {
+      if (!(await runLoggedIn(instance, run, openEvents))) return;
+    } else {
+      runAnonymous(instance);
+    }
+    if (entry) send(entry.event);
+  }
+
+  return {
+    start: (loggedIn) => start(loggedIn),
+    track: send,
+    reset() {
+      generation += 1;
+      capturing = false;
+      ph?.reset();
+      safely(() => deps.storage?.removeItem(APP_OPENED_KEY), undefined);
+    },
+    async setOptOut(optedOut) {
+      if (!ph) return;
+      if (optedOut) {
+        generation += 1;
+        capturing = false;
+        ph.opt_out_capturing();
+        return;
+      }
+      await start(true, false);
+    },
+  };
+}
+
+// ── 브라우저 기본값 ──────────────────────────────────────────────
+
+type NavigatorExtras = Navigator & { globalPrivacyControl?: boolean; standalone?: boolean };
+
+function browserDeps(): AnalyticsDeps {
+  const nav = navigator as NavigatorExtras;
+  return {
+    config: analyticsClientConfig(),
+    loadPostHog: async () => (await import('posthog-js')).default as unknown as PostHogLike,
+    async ensureSettings() {
+      try {
+        // lib/analytics/settings.ts는 서버 전용 관리자 클라이언트를 불러오므로 여기서 RPC를 직접 부른다
+        const { data, error } = await createSupabaseClient().rpc(
+          'ensure_analytics_settings' as never
+        );
+        if (error) return null;
+        const row = (Array.isArray(data) ? data[0] : data) as
+          | { analytics_id: string; opted_out: boolean }
+          | null
+          | undefined;
+        return row ? { analyticsId: row.analytics_id, optedOut: row.opted_out } : null;
+      } catch {
+        return null;
+      }
+    },
+    async signupCreatedAt() {
+      // 저장된 세션만 읽는다(네트워크 없음) — 가입 월만 쓰므로 검증된 사용자 정보까지는 필요 없다
+      const { data } = await createSupabaseClient().auth.getSession();
+      return data.session?.user.created_at ?? null;
+    },
+    storage: safely(() => window.localStorage, null),
+    location: window.location,
+    referrer: document.referrer,
+    replaceUrl: (url) => window.history.replaceState(window.history.state, '', url),
+    gpc: nav.globalPrivacyControl === true,
+    displayMode: displayModeOf({
+      standaloneMedia: safely(() => window.matchMedia('(display-mode: standalone)').matches, false),
+      iosStandalone: nav.standalone,
+    }),
+    deviceType: deviceTypeOf(nav.userAgent, nav.maxTouchPoints ?? 0),
+    now: Date.now,
+  };
+}
+
+let browserClient: AnalyticsClient | null = null;
+
+function client(): AnalyticsClient | null {
+  if (typeof window === 'undefined') return null;
+  browserClient ??= createAnalyticsClient(browserDeps());
+  return browserClient;
+}
+
+/** 루트 레이아웃의 AnalyticsProvider가 로그인 상태가 정해질 때마다 부른다 */
+export function startAnalytics(loggedIn: boolean): void {
+  void client()?.start(loggedIn);
+}
+
+/** 브라우저 이벤트 — 초기화·확인 전이면 큐에 넣지 않고 버린다 */
+export function track(event: BrowserEvent): void {
+  browserClient?.track(event);
+}
+
+/** 로그아웃 직전에 부른다 — 식별을 끊고 하루 한 번 기록을 지운다 */
+export function resetAnalytics(): void {
+  client()?.reset();
+}
+
+/** 설정의 "이용 분석 보내지 않기"를 DB에 저장한 뒤 이 기기에 바로 적용한다. 초기화 전이면 아무것도 하지 않는다 */
+export function setAnalyticsOptOut(optedOut: boolean): void {
+  void browserClient?.setOptOut(optedOut);
+}
