@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createElement as h } from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import NewBookForm from '../NewBookForm';
 
@@ -34,6 +34,5 @@ describe('직접 등록 요청', () => {
     fireEvent.submit(container.querySelector('form')!);
     await waitFor(() => expect(submit).toHaveBeenCalled());
     expect(submit.mock.calls[0][0]).toMatchObject({ title: '제목', source: 'manual' });
-    expect(screen).toBeTruthy();
   });
 });
