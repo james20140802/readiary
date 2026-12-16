@@ -10,12 +10,28 @@ import MotionProvider from '@/components/MotionProvider';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { noFocusZoom } from '@/lib/browser/viewport';
 import { vercelAnalyticsActive } from '@/lib/analytics/vercel';
+import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL, siteVerification } from '@/lib/site';
 import { maruBuri, pretendard } from './fonts';
 
+/**
+ * 모든 화면의 기본값. 기준 주소(canonical)는 여기 두지 않는다 — 화면이 물려받으면 앱 화면까지 첫 화면을
+ * 가리키게 되므로, 검색에 올리는 화면이 각자 pageMetadata로 적는다. 미리보기 그림은 opengraph-image.tsx가 붙인다.
+ */
 export const metadata: Metadata = {
-  title: 'Readiary | 당신의 독서 일기',
-  description: '하루하루의 독서를 기록하고, 친구들과 공유하세요.',
+  metadataBase: new URL(SITE_URL),
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
   manifest: '/manifest.json',
+  openGraph: {
+    type: 'website',
+    siteName: SITE_NAME,
+    locale: 'ko_KR',
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
+  twitter: { card: 'summary_large_image', title: SITE_TITLE, description: SITE_DESCRIPTION },
+  verification: siteVerification(),
 };
 
 const BASE_VIEWPORT: Viewport = {

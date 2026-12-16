@@ -86,7 +86,8 @@ export default async function OgImage({ params }: { params: Promise<{ entry_id: 
     ),
     {
       ...size,
-      headers: { 'Cache-Control': 'private, no-store, max-age=0' },
+      // 그림에도 문장이 담긴다 — 이미지 검색에 올리지 않는다
+      headers: { 'Cache-Control': 'private, no-store, max-age=0', 'X-Robots-Tag': 'noindex' },
       fonts: [{ name: 'MaruBuri', data: fontData, style: 'normal', weight: 400 }],
     }
   );

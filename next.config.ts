@@ -11,6 +11,16 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [...LEGACY_REDIRECTS, TRAILING_SLASH_REDIRECT];
   },
+  // 같은 화면이 *.vercel.app 별칭으로도 열린다 — 검색에는 www.readiary.net 하나만 남긴다
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: '.*\\.vercel\\.app' }],
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex' }],
+      },
+    ];
+  },
   images: {
     remotePatterns: [
       {
@@ -28,6 +38,7 @@ const nextConfig: NextConfig = {
 
   outputFileTracingIncludes: {
     '/share/e/[entry_id]/opengraph-image': ['./app/fonts/MaruBuri-Regular.woff'],
+    '/opengraph-image': ['./app/fonts/MaruBuri-Regular.woff'],
   },
 };
 

@@ -1,13 +1,15 @@
 import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/site';
 import LegalDocument from '@/components/legal/LegalDocument';
 import { PRIVACY_EFFECTIVE, PRIVACY_POLICY, PRIVACY_REVISION } from '@/lib/legal/texts';
 import { privacyRevisionVisible } from '@/lib/legal/revision';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: '개인정보처리방침 | Readiary',
   description:
     'Readiary가 어떤 개인정보를 어떻게 처리하는지, Google 계정 로그인으로 받는 정보를 어디까지 쓰는지 알립니다.',
-};
+  path: '/privacy',
+});
 
 /** 공개 개인정보처리방침 — 로그인 없이 누구나 볼 수 있고, Google OAuth 동의 화면의 개인정보처리방침 링크가 여기를 가리킨다 */
 export default function PrivacyPage() {
