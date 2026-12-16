@@ -44,7 +44,7 @@ describe('ExportRecordsSheet — 모든 기록', () => {
     render(h(ExportRecordsSheet, { open: true, onClose: () => {}, scope: { kind: 'all' } }));
     expect(
       screen.getByText(
-        '지금까지 남긴 모든 문장과 생각을 붙여 넣을 수 있는 글로 꺼내요. 비공개 기록도 포함돼요.'
+        '지금까지 남긴 모든 문장과 생각, 책을 덮으며 쓴 글을 붙여 넣을 수 있는 글로 꺼내요. 비공개 기록도 포함돼요.'
       )
     ).toBeTruthy();
     expect(await screen.findByLabelText('꺼낼 글 미리보기')).toBeTruthy();
@@ -60,5 +60,19 @@ describe('ExportRecordsSheet — 모든 기록', () => {
     );
     render(h(ExportRecordsSheet, { open: true, onClose: () => {}, scope: { kind: 'all' } }));
     expect(await screen.findByText('아직 꺼낼 기록이 없어요.')).toBeTruthy();
+  });
+
+  it('기록이 없어도 덮으며가 있으면 미리 보여 준다', async () => {
+    apiFetch.mockResolvedValue(
+      json({
+        markdown: '# 모든 기록\n\n## 책\n\n### 책을 덮으며 · 2026년 12월 3일\n\n글\n',
+        fileName: 'readiary-모든 기록.md',
+        entryCount: 0,
+        closingCount: 1,
+      })
+    );
+    render(h(ExportRecordsSheet, { open: true, onClose: () => {}, scope: { kind: 'all' } }));
+    expect(await screen.findByLabelText('꺼낼 글 미리보기')).toBeTruthy();
+    expect(screen.queryByText('아직 꺼낼 기록이 없어요.')).toBeNull();
   });
 });

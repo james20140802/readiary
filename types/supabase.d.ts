@@ -819,7 +819,7 @@ export type Database = {
       };
       get_entry_months: {
         Args: Record<string, never>;
-        Returns: { month: string; entry_count: number }[];
+        Returns: { month: string; entry_count: number; closing_count: number }[];
       };
       save_monthly_excerpt: {
         Args: { p_month: string; p_entry_ids: string[]; p_is_shared: boolean };

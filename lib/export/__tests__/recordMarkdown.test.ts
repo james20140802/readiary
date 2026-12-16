@@ -272,6 +272,48 @@ describe('allMarkdown', () => {
   });
 });
 
+describe('closing (책을 덮으며)', () => {
+  const closing = { body: '덮고 나니\n한 문장이 남았다.', createdAt: '2026-10-21T15:30:00Z' };
+
+  it('comes last in a book, dated in KST', () => {
+    const md = bookMarkdown(
+      book({
+        isFinished: true,
+        entries: [entry({ date: '2026-10-21', note: '다 읽었다.' })],
+        closing,
+      })
+    );
+    expect(md).toBe(
+      '# 아무튼, 메모\n\n정혜윤 · 2026년 10월 21일 · 완독\n\n## 2026년 10월 21일\n\n다 읽었다.\n\n' +
+        '## 책을 덮으며 · 2026년 10월 22일\n\n덮고 나니\n한 문장이 남았다.\n'
+    );
+  });
+
+  it('is ignored when blank', () => {
+    expect(bookMarkdown(book({ closing: { ...closing, body: '  \n' } }))).toBe('# 아무튼, 메모\n');
+  });
+
+  it('keeps a book with only a closing in month and all exports, ordered by its date', () => {
+    const books = [
+      book({
+        userBookId: 'ub2',
+        title: '기록 있는 책',
+        author: null,
+        entries: [entry({ date: '2026-10-25', note: '생각' })],
+      }),
+      book({ isFinished: true, closing }),
+    ];
+    const month = monthMarkdown('2026-10', books);
+    expect(month).toBe(
+      '# 2026년 10월의 기록\n\n## 아무튼, 메모 — 정혜윤\n\n### 책을 덮으며 · 10월 22일\n\n덮고 나니\n한 문장이 남았다.\n\n' +
+        '## 기록 있는 책\n\n### 10월 25일\n\n생각\n'
+    );
+    const all = allMarkdown(books);
+    expect(all.indexOf('## 아무튼, 메모')).toBeLessThan(all.indexOf('## 기록 있는 책'));
+    expect(all).toContain('## 아무튼, 메모\n\n정혜윤 · 완독\n\n### 책을 덮으며 · 2026년 10월 22일');
+  });
+});
+
 describe('exportFileName', () => {
   it('keeps readable titles', () => {
     expect(exportFileName('아무튼, 메모')).toBe('readiary-아무튼, 메모.md');

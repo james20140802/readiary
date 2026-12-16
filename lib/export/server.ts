@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { fetchAllRows } from '@/lib/supabase/fetchAllRows';
 import type { Database } from '@/types/supabase';
-import type { ExportBook, ExportEntry, ExportReflection } from './recordMarkdown';
+import type { ExportBook, ExportClosing, ExportEntry, ExportReflection } from './recordMarkdown';
 
 type Client = SupabaseClient<Database>;
 
@@ -81,6 +81,11 @@ async function withReflections(
   return rows.map((row) => toEntry(row, reflections.get(row.id) ?? []));
 }
 
+const toClosing = (row: { body: string; created_at: string }): ExportClosing => ({
+  body: row.body,
+  createdAt: row.created_at,
+});
+
 /** 내 책 한 권. 내 책이 아니거나 없으면 null */
 export async function loadBookExport(
   supabase: Client,
@@ -109,6 +114,15 @@ export async function loadBookExport(
   );
   if (entriesError) throw entriesError;
 
+  // 덮으며는 본인 읽기만 열린 테이블 — 나만 보기 글도 내 꺼내기에는 담는다
+  const { data: closing, error: closingError } = await supabase
+    .from('book_closings')
+    .select('body,created_at')
+    .eq('user_book_id', userBookId)
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (closingError) throw closingError;
+
   const book = userBook.books as unknown as BookInfo | null;
   return {
     userBookId,
@@ -116,6 +130,7 @@ export async function loadBookExport(
     author: book?.author ?? null,
     isFinished: userBook.is_finished === true,
     entries: await withReflections(supabase, rows, includeReflections),
+    closing: closing ? toClosing(closing) : null,
   };
 }
 
@@ -124,6 +139,43 @@ function monthRange(month: string): { start: string; end: string } {
   const [y, m] = month.split('-').map(Number);
   const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
   return { start: `${month}-01`, end: `${next}-01` };
+}
+
+interface OwnedClosingRow {
+  user_book_id: string;
+  body: string;
+  created_at: string;
+  user_books: { is_finished: boolean | null; books: BookInfo | null };
+}
+
+/** 'YYYY-MM-DD' 날짜 범위 → 그 사이 KST 시각 범위 */
+const kstRange = (range: { start: string; end: string }) => ({
+  start: `${range.start}T00:00:00+09:00`,
+  end: `${range.end}T00:00:00+09:00`,
+});
+
+/** 내 덮으며 — 범위가 있으면 그 사이(KST)에 처음 남긴 글만 */
+async function loadOwnedClosings(
+  supabase: Client,
+  userId: string,
+  range?: { start: string; end: string }
+): Promise<OwnedClosingRow[]> {
+  const { rows, error } = await fetchAllRows<OwnedClosingRow>((from, to) => {
+    let query = supabase
+      .from('book_closings')
+      .select('user_book_id,body,created_at,user_books!inner(is_finished,books(title,author))')
+      .eq('user_id', userId);
+    if (range) {
+      const kst = kstRange(range);
+      query = query.gte('created_at', kst.start).lt('created_at', kst.end);
+    }
+    return query
+      .order('created_at')
+      .order('user_book_id')
+      .range(from, to) as unknown as PromiseLike<{ data: OwnedClosingRow[] | null; error: null }>;
+  });
+  if (error) throw error;
+  return rows;
 }
 
 interface OwnedEntryRow extends EntryRow {
@@ -155,26 +207,36 @@ async function loadOwnedBooks(
   });
   if (error) throw error;
 
-  const entries = await withReflections(supabase, rows, includeReflections);
+  const [entries, closings] = await Promise.all([
+    withReflections(supabase, rows, includeReflections),
+    loadOwnedClosings(supabase, userId, range),
+  ]);
   const books = new Map<string, ExportBook>();
-  rows.forEach((row, i) => {
-    let book = books.get(row.user_book_id);
+  const bookFor = (
+    userBookId: string,
+    info: { is_finished: boolean | null; books: BookInfo | null }
+  ): ExportBook => {
+    let book = books.get(userBookId);
     if (!book) {
       book = {
-        userBookId: row.user_book_id,
-        title: row.user_books.books?.title ?? '(제목 없음)',
-        author: row.user_books.books?.author ?? null,
-        isFinished: row.user_books.is_finished === true,
+        userBookId,
+        title: info.books?.title ?? '(제목 없음)',
+        author: info.books?.author ?? null,
+        isFinished: info.is_finished === true,
         entries: [],
+        closing: null,
       };
-      books.set(row.user_book_id, book);
+      books.set(userBookId, book);
     }
-    book.entries.push(entries[i]);
-  });
+    return book;
+  };
+  rows.forEach((row, i) => bookFor(row.user_book_id, row.user_books).entries.push(entries[i]));
+  // 그 범위에 기록이 없어도 덮으며를 남긴 책은 싣는다
+  for (const row of closings) bookFor(row.user_book_id, row.user_books).closing = toClosing(row);
   return [...books.values()];
 }
 
-/** 내 한 달 — 기록 날짜가 그달인 기록 */
+/** 내 한 달 — 기록 날짜가 그달인 기록과 그달(KST)에 남긴 덮으며 */
 export function loadMonthExport(
   supabase: Client,
   userId: string,
@@ -184,7 +246,7 @@ export function loadMonthExport(
   return loadOwnedBooks(supabase, userId, includeReflections, monthRange(month));
 }
 
-/** 내 모든 기록 — 기록이 있는 모든 책 */
+/** 내 모든 기록 — 기록이나 덮으며가 있는 모든 책 */
 export function loadAllExport(
   supabase: Client,
   userId: string,

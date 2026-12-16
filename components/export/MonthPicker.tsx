@@ -6,13 +6,15 @@ import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import {
   adjacentYear,
   entryYears,
+  isEmptyMonth,
+  monthCountLabel,
   yearCells,
   yearOf,
   type EntryMonth,
 } from '@/lib/export/monthPicker';
 
 interface Props {
-  /** 기록이 있는 달 — 비어 있지 않다 */
+  /** 기록이나 덮으며가 있는 달 — 비어 있지 않다 */
   months: EntryMonth[];
   value: string;
   onChange: (month: string) => void;
@@ -33,7 +35,7 @@ export default function MonthPicker({ months, value, onChange }: Props) {
   const cells = useMemo(() => yearCells(months, year), [months, year]);
   const prev = adjacentYear(years, year, -1);
   const next = adjacentYear(years, year, 1);
-  const selectedCount = months.find((m) => m.month === value)?.entryCount ?? 0;
+  const selected = months.find((m) => m.month === value) ?? { entryCount: 0, closingCount: 0 };
 
   const toggle = () => {
     if (!open) setYear(yearOf(value));
@@ -51,7 +53,7 @@ export default function MonthPicker({ months, value, onChange }: Props) {
       <div className="flex min-h-11 items-center justify-between gap-3">
         <p className="font-sans text-body text-ink">
           <span className="font-semibold">{monthLabel(value)}</span>
-          <span className="text-caption text-ink-sub"> · 기록 {selectedCount}개</span>
+          <span className="text-caption text-ink-sub"> · {monthCountLabel(selected)}</span>
         </p>
         <button
           ref={toggleRef}
@@ -99,20 +101,20 @@ export default function MonthPicker({ months, value, onChange }: Props) {
           </div>
           <div role="group" aria-label={`${year}년의 달`} className="mt-2 grid grid-cols-4 gap-2">
             {cells.map((cell) => {
-              const selected = cell.month === value;
-              const empty = cell.entryCount === 0;
+              const isSelected = cell.month === value;
+              const empty = isEmptyMonth(cell);
               return (
                 <button
                   key={cell.month}
                   type="button"
                   disabled={empty}
-                  aria-pressed={selected}
-                  aria-label={`${cell.m}월, ${empty ? '기록 없음' : `기록 ${cell.entryCount}개`}`}
+                  aria-pressed={isSelected}
+                  aria-label={`${cell.m}월, ${monthCountLabel(cell)}`}
                   onClick={() => pick(cell.month)}
                   className={clsx(
                     'flex min-h-12 flex-col items-center justify-center rounded-[6px] border font-sans transition-colors',
                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-paper',
-                    selected
+                    isSelected
                       ? 'border-ink bg-ink text-ink-invert'
                       : empty
                         ? 'border-transparent text-ink-faint opacity-50'
@@ -120,12 +122,13 @@ export default function MonthPicker({ months, value, onChange }: Props) {
                   )}
                 >
                   <span className="text-button-sm font-semibold">{cell.m}월</span>
-                  {!empty && (
+                  {/* 칸의 작은 숫자는 기록 수 — 덮으며만 있는 달은 숫자 없이 고를 수만 있다 */}
+                  {cell.entryCount > 0 && (
                     <span
                       aria-hidden
                       className={clsx(
                         'text-[11px] leading-none',
-                        selected ? 'text-ink-invert/70' : 'text-ink-faint'
+                        isSelected ? 'text-ink-invert/70' : 'text-ink-faint'
                       )}
                     >
                       {cell.entryCount}

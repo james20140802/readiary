@@ -137,6 +137,53 @@ describe('record export API', () => {
     expect(filters).toContainEqual(['entries', 'gte', ['date', '2026-12-01']]);
     expect(filters).toContainEqual(['entries', 'lt', ['date', '2027-01-01']]);
   });
+
+  it('includes closings written in the month (KST)', async () => {
+    tables.book_closings = {
+      rows: [
+        {
+          user_book_id: 'ub1',
+          body: '덮으며',
+          created_at: '2026-11-30T15:30:00Z',
+          user_books: { is_finished: true, books: { title: '책', author: null } },
+        },
+      ],
+    };
+    const body = await (await get('month=2026-12')).json();
+    expect(body.markdown).toBe(
+      '# 2026년 12월의 기록\n\n## 책\n\n### 책을 덮으며 · 12월 1일\n\n덮으며\n'
+    );
+    expect(body.closingCount).toBe(1);
+    expect(filters).toContainEqual(['book_closings', 'eq', ['user_id', 'owner']]);
+    expect(filters).toContainEqual([
+      'book_closings',
+      'gte',
+      ['created_at', '2026-12-01T00:00:00+09:00'],
+    ]);
+    expect(filters).toContainEqual([
+      'book_closings',
+      'lt',
+      ['created_at', '2027-01-01T00:00:00+09:00'],
+    ]);
+  });
+
+  it('adds the closing to a single book, even without entries', async () => {
+    tables.user_books = {
+      rows: [],
+      single: { id: bookId, is_finished: true, books: { title: '책', author: null } },
+    };
+    tables.book_closings = {
+      rows: [],
+      single: { body: '나만 보는 글', created_at: '2026-12-03T01:00:00Z' },
+    };
+    const body = await (await get(`book=${bookId}`)).json();
+    expect(body.entryCount).toBe(0);
+    expect(body.closingCount).toBe(1);
+    expect(body.markdown).toBe(
+      '# 책\n\n완독\n\n## 책을 덮으며 · 2026년 12월 3일\n\n나만 보는 글\n'
+    );
+    expect(filters).toContainEqual(['book_closings', 'eq', ['user_id', 'owner']]);
+  });
 });
 
 describe('record export API — 모든 기록', () => {
@@ -191,16 +238,66 @@ describe('record export API — 모든 기록', () => {
       markdown: '# 모든 기록\n',
       fileName: 'readiary-모든 기록.md',
       entryCount: 0,
+      closingCount: 0,
     });
+  });
+
+  it('puts each book’s closing after its entries, and keeps books with only a closing', async () => {
+    tables.entries = { rows: [row(1, 'ub1', '첫 책', '2025-01-02')] };
+    tables.book_closings = {
+      rows: [
+        {
+          user_book_id: 'ub1',
+          body: '다시 읽고 싶은 책.',
+          is_private: true,
+          created_at: '2025-02-01T16:00:00Z',
+          user_books: { is_finished: true, books: { title: '첫 책', author: null } },
+        },
+        {
+          user_book_id: 'ub9',
+          body: '기록 없이 다 읽었다.',
+          created_at: '2025-03-01T00:00:00Z',
+          user_books: { is_finished: true, books: { title: '기록 없는 책', author: '지은이' } },
+        },
+      ],
+    };
+    const body = await (await get('scope=all')).json();
+    expect(body.entryCount).toBe(1);
+    expect(body.closingCount).toBe(2);
+    expect(body.markdown).toBe(
+      '# 모든 기록\n\n## 첫 책\n\n2025년 1월 2일\n\n### 2025년 1월 2일\n\n생각-1\n\n' +
+        '### 책을 덮으며 · 2025년 2월 2일\n\n다시 읽고 싶은 책.\n\n' +
+        '## 기록 없는 책\n\n지은이 · 완독\n\n### 책을 덮으며 · 2025년 3월 1일\n\n기록 없이 다 읽었다.\n'
+    );
+    expect(filters).toContainEqual(['book_closings', 'eq', ['user_id', 'owner']]);
   });
 });
 
 describe('entry months API', () => {
   it('maps RPC rows', async () => {
+    rpc.mockResolvedValue({
+      data: [
+        { month: '2026-12', entry_count: 0, closing_count: 1 },
+        { month: '2026-10', entry_count: 3, closing_count: 0 },
+      ],
+      error: null,
+    });
+    const response = await GET_MONTHS();
+    expect(await response.json()).toEqual({
+      months: [
+        { month: '2026-12', entryCount: 0, closingCount: 1 },
+        { month: '2026-10', entryCount: 3, closingCount: 0 },
+      ],
+    });
+    expect(rpc).toHaveBeenCalledWith('get_entry_months');
+  });
+
+  it('treats a function without closing_count (before the migration) as no closings', async () => {
     rpc.mockResolvedValue({ data: [{ month: '2026-10', entry_count: 3 }], error: null });
     const response = await GET_MONTHS();
-    expect(await response.json()).toEqual({ months: [{ month: '2026-10', entryCount: 3 }] });
-    expect(rpc).toHaveBeenCalledWith('get_entry_months');
+    expect(await response.json()).toEqual({
+      months: [{ month: '2026-10', entryCount: 3, closingCount: 0 }],
+    });
   });
 
   it('reports failure', async () => {
