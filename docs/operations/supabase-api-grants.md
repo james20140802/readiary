@@ -39,7 +39,7 @@ PGLITE_MODULE=/tmp/readiary-grants-sql/node_modules/@electric-sql/pglite/dist/in
 
 - **테이블 권한의 TRUNCATE·TRIGGER·REFERENCES·MAINTAIN** — 비교하지 않는다. 클라이언트가 쓰지 않고, 2026-10-30 이전에 기본 권한으로 만들어진 프로덕션 테이블에는 남아 있지만 이 저장소가 다시 만드는 환경은 주지 않는다(위 "2026-10-30 점검 결과" 절과 같은 의도).
 - **storage 스키마** — 버킷·정책의 정확한 일치는 보지 않는다. `private_profile_images` 마이그레이션이 적용되는지(storage DDL을 받아들이는지)만 확인한다.
-- **`rls_auto_enable`** — Supabase 플랫폼이 새 테이블에 붙이는 이벤트 트리거 함수. 앱 마이그레이션이 만들지 않고 PGlite도 이벤트 트리거를 지원하지 않아 애초에 나타나지 않는다.
+- **`rls_auto_enable`** — Supabase 플랫폼이 새 테이블에 붙이는 이벤트 트리거 함수. 앱 마이그레이션이 만들지 않고 PGlite도 이벤트 트리거를 지원하지 않아 애초에 나타나지 않는다. `20261217090000_revoke_rls_auto_enable_api_execute.sql`이 이 함수가 있을 때만 `public`·`anon`·`authenticated`의 실행 권한을 거둔다(없는 환경에서는 건너뛴다). 2026-12-16 MCP로 프로덕션 적용(이력 버전 `20261216130849`). 적용 전 롤백되는 트랜잭션에서 권한을 거둔 뒤에도 새 테이블에 RLS가 켜지는 것을 확인했고, 적용 뒤 읽기 전용으로 대조했다: 실행 권한은 `postgres`·`service_role`만, 이벤트 트리거 `ensure_rls`는 켜진 그대로.
 - **함수 본문의 글자 단위 일치** — 이름과 인자 시그니처만 비교한다. `pg_get_functiondef`의 포매팅은 PG 버전마다 흔들린다.
 - **pg_cron/pg_net** — 저장소 마이그레이션은 `cron.schedule`을 호출하지 않는다(웹 푸시 발송은 운영 설정으로 예약한다 — 아래 이력 차이 참고). 확장 설치 여부는 보지 않는다.
 
