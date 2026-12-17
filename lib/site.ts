@@ -42,6 +42,35 @@ export function pageMetadata({ title, description, path }: PageMeta): Metadata {
   };
 }
 
+/**
+ * 첫 화면에 싣는 구조화 데이터(JSON-LD) — 검색 서비스가 결과에 붙일 사이트 이름과 운영 주체를 알린다.
+ * script 안에 그대로 넣으므로 '<'를 풀어 써서 태그가 끊기지 않게 한다.
+ */
+export function siteJsonLd(): string {
+  const graph = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'WebSite',
+        '@id': `${SITE_URL}/#website`,
+        url: `${SITE_URL}/`,
+        name: SITE_NAME,
+        description: SITE_DESCRIPTION,
+        inLanguage: 'ko-KR',
+        publisher: { '@id': `${SITE_URL}/#organization` },
+      },
+      {
+        '@type': 'Organization',
+        '@id': `${SITE_URL}/#organization`,
+        name: SITE_NAME,
+        url: `${SITE_URL}/`,
+        logo: `${SITE_URL}/icons/icon-512x512-v2.png`,
+      },
+    ],
+  };
+  return JSON.stringify(graph).replace(/</g, '\\u003c');
+}
+
 /** 검색 결과에 올리지 않는 화면(링크로만 닿는 공유·계정 절차) */
 export const NO_INDEX: NonNullable<Metadata['robots']> = { index: false, follow: false };
 

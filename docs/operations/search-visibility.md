@@ -23,6 +23,10 @@ Readiary에는 사이트 전체를 검색에서 막는 스위치가 없다. 검�
 - 검색에 올릴 공개 화면을 새로 만들면 `pageMetadata`로 제목·설명·canonical·미리보기를 적고 `INDEXED_PATHS`에 더한다. 로그인 뒤 화면은 `lib/routes.ts`의 `APP_ROUTE_PREFIXES`에 더하면 `robots.txt`에도 들어간다.
 - 화면에서 `openGraph`를 다시 적으면 루트 값이 통째로 덮여 미리보기 그림도 빠진다. `pageMetadata`를 쓰거나 그림을 함께 적는다.
 
+## 구조화 데이터
+
+첫 화면(`/`)에만 JSON-LD를 싣는다(`lib/site.ts`의 `siteJsonLd`). `WebSite`와 `Organization` 두 가지로, 검색 결과에 붙는 사이트 이름을 Readiary로 알린다. 이름·주소는 `SITE_NAME`·`SITE_URL`을 따른다. 사이트 안 검색 화면이 공개돼 있지 않으므로 `SearchAction`은 넣지 않는다.
+
 ## 사람이 하는 일
 
 1. 배포 뒤 `https://www.readiary.net/robots.txt`와 `/sitemap.xml`이 열리는지 확인한다.
@@ -33,3 +37,4 @@ Readiary에는 사이트 전체를 검색에서 막는 스위치가 없다. 검�
 ## 확인 이력
 
 - 2026-12-16: 로컬 프로덕션 빌드(`next start`, 더미 환경값)에서 `robots.txt`·`sitemap.xml`, 다섯 공개 화면의 canonical·og·twitter 태그, 기본 미리보기 그림(200, PNG), `Host: readiary-psi.vercel.app` 요청의 `X-Robots-Tag: noindex`를 확인했다. 실제 공유 문장 화면과 프로덕션 응답, 카카오톡·X 미리보기는 확인하지 않았다.
+- 2026-12-18: 로컬 프로덕션 빌드에서 첫 화면 HTML에 JSON-LD가 한 번 실리고 JSON으로 읽히는 것을 확인했다. Google 리치 결과 테스트와 실제 검색 결과의 사이트 이름 반영은 확인하지 않았다.
