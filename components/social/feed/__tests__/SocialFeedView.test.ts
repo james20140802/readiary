@@ -30,9 +30,11 @@ vi.mock('@/lib/supabase/client', () => ({
     },
   }),
 }));
+class StaleDeployError extends Error {}
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace() {}, refresh() {}, push() {} }),
   usePathname: () => '/social',
+  unstable_isUnrecognizedActionError: (error: unknown) => error instanceof StaleDeployError,
 }));
 
 stubBrowser(vi.stubGlobal);
@@ -150,5 +152,30 @@ describe('SocialFeedView', () => {
     show([entry('same', '기록 문장'), excerpt('same', '표지 문장')]);
     expect(screen.getByText('기록 문장')).toBeTruthy();
     expect(screen.getByText('표지 문장')).toBeTruthy();
+  });
+
+  it('다음 쪽을 못 불러오면 다시 불러올 수 있다', async () => {
+    const loadPage = vi
+      .fn<(page: number, limit: number) => Promise<SocialFeedItem[]>>()
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValue([entry('e3', '셋째 문장')]);
+    show([entry('e1', '기록 문장'), entry('e2', '다른 문장')], loadPage);
+    await act(async () => onChange?.(true));
+    const retry = await screen.findByRole('button', { name: '다시 불러오기' });
+    expect(screen.queryByRole('button', { name: '새로 고침' })).toBeNull();
+    await act(async () => retry.click());
+    await waitFor(() => expect(screen.getByText('셋째 문장')).toBeTruthy());
+  });
+
+  it('새 버전이 배포돼 요청이 통하지 않으면 새로 고침을 권한다', async () => {
+    const loadPage = vi
+      .fn<(page: number, limit: number) => Promise<SocialFeedItem[]>>()
+      .mockRejectedValue(new StaleDeployError('stale'));
+    show([entry('e1', '기록 문장'), entry('e2', '다른 문장')], loadPage);
+    await act(async () => onChange?.(true));
+    expect(await screen.findByRole('button', { name: '새로 고침' })).toBeTruthy();
+    // 다시 불러와도 같은 실패라 그 버튼은 내지 않는다
+    expect(screen.queryByRole('button', { name: '다시 불러오기' })).toBeNull();
+    expect(loadPage).toHaveBeenCalledTimes(1);
   });
 });

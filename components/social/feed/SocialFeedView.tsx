@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { unstable_isUnrecognizedActionError as isStaleDeployError } from 'next/navigation';
 import { useInView } from 'react-intersection-observer';
 import type { SocialFeedEntryItem, SocialFeedItem } from '@/types/entry';
 import type { Friend } from '@/types/friends';
@@ -53,7 +54,8 @@ export default function SocialFeedView({
   const canLoad = Boolean(loadPage) && initialFeed.length >= pageSize;
   const [hasMore, setHasMore] = useState(canLoad);
   const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState(false);
+  // 'stale'은 새 버전이 배포돼 이 화면의 요청을 서버가 더는 알아보지 못하는 경우 — 다시 불러와도 같으므로 새로 고침을 권한다
+  const [loadError, setLoadError] = useState<false | 'retry' | 'stale'>(false);
 
   // 페이지 번호·진행 상태는 화면을 다시 그릴 필요가 없어 ref로만 센다
   const pageRef = useRef(1);
@@ -77,9 +79,9 @@ export default function SocialFeedView({
         const keys = new Set(prev.map(itemKey));
         return [...prev, ...next.filter((i) => !keys.has(itemKey(i)))];
       });
-    } catch {
+    } catch (error) {
       errorRef.current = true;
-      setLoadError(true);
+      setLoadError(isStaleDeployError(error) ? 'stale' : 'retry');
     } finally {
       loadingRef.current = false;
       setLoading(false);
@@ -168,7 +170,22 @@ export default function SocialFeedView({
             </div>
           )}
 
-          {loadError && (
+          {loadError === 'stale' && (
+            <div role="alert" className="mt-8 flex items-center gap-3 font-sans text-body-sm">
+              <span className="text-ink-sub">
+                Readiary가 새 버전으로 바뀌었어요. 새로 고치면 이어서 읽을 수 있어요.
+              </span>
+              <button
+                type="button"
+                className="min-h-11 shrink-0 font-semibold text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                onClick={() => window.location.reload()}
+              >
+                새로 고침
+              </button>
+            </div>
+          )}
+
+          {loadError === 'retry' && (
             <div role="alert" className="mt-8 flex items-center gap-3 font-sans text-body-sm">
               <span className="text-ink-sub">다음 문장을 불러오지 못했어요.</span>
               <button
