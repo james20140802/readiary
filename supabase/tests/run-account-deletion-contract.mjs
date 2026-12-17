@@ -90,8 +90,12 @@ await runRlsContract(
       (await db.query('select public.is_account_active($1) as a', [FRIEND])).rows[0].a,
       true
     );
+    // 유예 확인은 쓰기 RPC 안에서만 한다 — 로그인한 사용자가 확인 함수를 직접 부르지는 못한다.
     await denied(run(OWNER, 'select public.assert_account_active()'));
-    await run(FRIEND, 'select public.assert_account_active()');
+    await denied(run(FRIEND, 'select public.assert_account_active()'));
+    // 그래서 아무것도 바꾸지 않는 쓰기 RPC(없는 기록의 좋아요 알림 거두기)로 확인한다.
+    await denied(run(OWNER, 'select public.retract_like_notification($1)', [OWNER]));
+    await run(FRIEND, 'select public.retract_like_notification($1)', [OWNER]);
     assert.equal(
       (await run(FRIEND, 'select public.cancel_account_deletion() as c')).rows[0].c,
       false
@@ -110,7 +114,7 @@ await runRlsContract(
       (await db.query('select public.is_account_active($1) as a', [OWNER])).rows[0].a,
       true
     );
-    await run(OWNER, 'select public.assert_account_active()');
+    await run(OWNER, 'select public.retract_like_notification($1)', [OWNER]);
 
     // 취소는 서비스 롤·비로그인에게 열려 있지 않다
     await denied(run(null, 'select public.cancel_account_deletion()'));
