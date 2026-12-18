@@ -1,3 +1,4 @@
+import { serverError } from '@/lib/api/errors';
 import { unauthorized } from '@/lib/api/auth';
 // /app/api/friends/accept/route.ts
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -31,7 +32,7 @@ export async function POST(req: Request) {
     );
   }
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return serverError('friends/accept', error);
 
   // 수락했으니 내게 온 friend_request 알림을 지우고, 상대에게 수락 알림을 새로 보낸다
   await retractFriendRequestNotification(supabase, friendId);

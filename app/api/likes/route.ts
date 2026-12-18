@@ -1,3 +1,4 @@
+import { serverError } from '@/lib/api/errors';
 import { unauthorized } from '@/lib/api/auth';
 import { trackServer } from '@/lib/analytics/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -30,7 +31,7 @@ export async function GET(request: Request) {
     .order('created_at', { ascending: true });
 
   if (likesError) {
-    return NextResponse.json({ error: likesError.message }, { status: 500 });
+    return serverError('likes', likesError);
   }
   if (!likes || likes.length === 0) return NextResponse.json([]);
 
@@ -43,7 +44,7 @@ export async function GET(request: Request) {
     );
 
   if (profilesError) {
-    return NextResponse.json({ error: profilesError.message }, { status: 500 });
+    return serverError('likes', profilesError);
   }
 
   // 프로필 페이지는 본인·수락된 친구만 열람 가능 — 그 외의 좋아요 명단
@@ -55,7 +56,7 @@ export async function GET(request: Request) {
     .eq('status', 'accepted');
 
   if (friendsError) {
-    return NextResponse.json({ error: friendsError.message }, { status: 500 });
+    return serverError('likes', friendsError);
   }
 
   const friendIds = new Set(
@@ -105,7 +106,7 @@ export async function POST(request: Request) {
     // 3. 이미 있다면 삭제 (좋아요 취소)
     const { error: deleteError } = await supabase.from('likes').delete().eq('id', existingLike.id);
 
-    if (deleteError) return NextResponse.json({ error: deleteError.message }, { status: 500 });
+    if (deleteError) return serverError('likes', deleteError);
 
     await retractLikeNotification(supabase, entryId);
 
@@ -117,7 +118,7 @@ export async function POST(request: Request) {
       entry_id: entryId,
     });
 
-    if (insertError) return NextResponse.json({ error: insertError.message }, { status: 500 });
+    if (insertError) return serverError('likes', insertError);
 
     await notifyEntryEvent(supabase, entryId, 'like');
     // 좋아요 행의 id를 받지 않으므로 누른 순간으로 키를 만든다(취소 뒤 다시 누르면 새 이벤트)

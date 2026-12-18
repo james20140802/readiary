@@ -1,3 +1,4 @@
+import { serverError } from '@/lib/api/errors';
 import { unauthorized } from '@/lib/api/auth';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { validateNotificationIds } from '@/lib/notifications/validateNotificationIds';
@@ -56,7 +57,7 @@ export async function POST(request: NextRequest) {
       .is('read_at', null);
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return serverError('notifications/read', error);
     }
   }
 
@@ -69,7 +70,7 @@ export async function POST(request: NextRequest) {
       .is('read_at', null);
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return serverError('notifications/read', error);
     }
   }
 

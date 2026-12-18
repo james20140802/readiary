@@ -1,3 +1,4 @@
+import { serverError } from '@/lib/api/errors';
 import type { Json } from '@/types/supabase';
 import { unauthorized } from '@/lib/api/auth';
 import { NextRequest, NextResponse } from 'next/server';
@@ -118,7 +119,7 @@ export async function PATCH(
         : '문장(quote) 또는 생각(note) 중 하나는 필요합니다.';
       return NextResponse.json({ error: msg }, { status: 400 });
     }
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return serverError('entries/edit', error);
   }
 
   if (!updated?.id)

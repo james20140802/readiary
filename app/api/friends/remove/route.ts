@@ -1,3 +1,4 @@
+import { serverError } from '@/lib/api/errors';
 import { unauthorized } from '@/lib/api/auth';
 // /app/api/friends/remove/route.ts
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -26,6 +27,6 @@ export async function DELETE(req: Request) {
       `and(user_id.eq.${myId},friend_id.eq.${friendId}),and(user_id.eq.${friendId},friend_id.eq.${myId})`
     );
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return serverError('friends/remove', error);
   return NextResponse.json({ success: true });
 }
