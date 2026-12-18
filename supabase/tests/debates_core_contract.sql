@@ -19,8 +19,17 @@ begin
     if not (select relrowsecurity from pg_class where oid = tbl::regclass) then raise exception 'RLS off on %', tbl; end if;
   end loop;
 
+  -- 볼 수 있는지 정하는 두 함수는 토론 RPC 안에서만 불린다 — 직접 부를 권한은 누구에게도 없다
   foreach fn in array array[
     'public.can_view_debate(uuid)',
+    'public.debate_can_see_answer(uuid,uuid,timestamptz)'
+  ] loop
+    if has_function_privilege('anon', fn, 'execute') then raise exception 'anon must not execute %', fn; end if;
+    if has_function_privilege('authenticated', fn, 'execute') then raise exception 'authenticated must not execute % directly', fn; end if;
+    if not has_function_privilege('service_role', fn, 'execute') then raise exception 'service_role needs %', fn; end if;
+  end loop;
+
+  foreach fn in array array[
     'public.create_debate(uuid,text,jsonb)',
     'public.update_debate_question(uuid,text)',
     'public.delete_debate(uuid)',
@@ -106,14 +115,18 @@ begin
 end $$;
 
 -- ── 볼 수 있는가: A 본인과 A의 친구만 ─
+-- can_view_debate는 직접 부를 수 없으므로, 그 함수로 문을 여는 get_debate가 열리는지로 확인한다.
 do $$
-declare d uuid := current_setting('t.debate')::uuid;
+declare
+  d uuid := current_setting('t.debate')::uuid;
+  v_open text := format('select public.get_debate(%L)', current_setting('t.debate'));
 begin
-  perform t.as_user(t.id(1)); perform t.eq('owner sees', to_jsonb(public.can_view_debate(d)), 'true');
-  perform t.as_user(t.id(2)); perform t.eq('friend B sees', to_jsonb(public.can_view_debate(d)), 'true');
+  perform t.as_user(t.id(1)); perform t.eq('owner sees', to_jsonb(t.err(v_open)), '"ok"');
+  perform t.eq('no direct ask', to_jsonb(t.err(format('select public.can_view_debate(%L)', d))), '"42501"');
+  perform t.as_user(t.id(2)); perform t.eq('friend B sees', to_jsonb(t.err(v_open)), '"ok"');
   perform t.eq('B cannot read table', to_jsonb(t.err('select count(*) from public.debates')), '"42501"');
-  perform t.as_user(t.id(6)); perform t.eq('friend F sees', to_jsonb(public.can_view_debate(d)), 'true');
-  perform t.as_user(t.id(3)); perform t.eq('stranger C', to_jsonb(public.can_view_debate(d)), 'false');
+  perform t.as_user(t.id(6)); perform t.eq('friend F sees', to_jsonb(t.err(v_open)), '"ok"');
+  perform t.as_user(t.id(3)); perform t.eq('stranger C', to_jsonb(t.err(v_open)), '"not_found"');
   perform t.eq('C cannot read underlines', to_jsonb(t.err('select count(*) from public.debate_underlines')), '"42501"');
   -- 직접 쓰기는 권한이 없다
   perform t.as_user(t.id(1));
@@ -148,7 +161,7 @@ set role authenticated;
 do $$
 begin
   perform t.as_user(t.id(2));
-  perform t.eq('pending owner hidden', to_jsonb(public.can_view_debate(current_setting('t.debate')::uuid)), 'false');
+  perform t.eq('pending owner hidden', to_jsonb(t.err(format('select public.get_debate(%L)', current_setting('t.debate')))), '"not_found"');
 end $$;
 reset role;
 delete from public.account_deletions where user_id = t.id(1);
