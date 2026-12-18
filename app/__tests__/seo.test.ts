@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import robots from '../robots';
 import sitemap from '../sitemap';
 import { APP_ROUTE_PREFIXES, isAppRoute } from '@/lib/routes';
-import { INDEXED_PATHS, SITE_URL, pageMetadata, siteVerification } from '@/lib/site';
+import { INDEXED_PATHS, SITE_URL, pageMetadata, siteJsonLd, siteVerification } from '@/lib/site';
 
 function disallowed(): string[] {
   const rules = robots().rules;
@@ -61,5 +61,20 @@ describe('page metadata', () => {
       other: { 'naver-site-verification': 'abc' },
     });
     expect(siteVerification({ GOOGLE_SITE_VERIFICATION: 'g' })).toEqual({ google: 'g' });
+  });
+});
+
+describe('structured data', () => {
+  it('names the site and its publisher on the canonical host', () => {
+    const graph = JSON.parse(siteJsonLd())['@graph'] as Record<string, unknown>[];
+    const site = graph.find((node) => node['@type'] === 'WebSite');
+    const org = graph.find((node) => node['@type'] === 'Organization');
+    expect(site).toMatchObject({ name: 'Readiary', url: `${SITE_URL}/` });
+    expect(org).toMatchObject({ name: 'Readiary', url: `${SITE_URL}/` });
+    expect(site?.publisher).toEqual({ '@id': org?.['@id'] });
+  });
+
+  it('cannot close the script tag it is written into', () => {
+    expect(siteJsonLd()).not.toContain('<');
   });
 });
