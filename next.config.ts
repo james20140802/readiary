@@ -14,6 +14,16 @@ const nextConfig: NextConfig = {
   // 같은 화면이 *.vercel.app 별칭으로도 열린다 — 검색에는 www.readiary.net 하나만 남긴다
   async headers() {
     return [
+      // 다른 사이트가 Readiary 화면을 프레임에 넣어 누르게 만들지 못하게 하고, 파일 종류 추측과 바깥으로 나가는 주소 노출을 줄인다
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+        ],
+      },
       {
         source: '/:path*',
         has: [{ type: 'host', value: '.*\\.vercel\\.app' }],
