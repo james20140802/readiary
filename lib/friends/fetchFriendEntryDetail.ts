@@ -46,6 +46,7 @@ export async function fetchFriendEntryDetail(
             user_book_id,
             is_private,
             user_books (
+              user_id,
               book_id,
               books (
                 id,
@@ -66,6 +67,8 @@ export async function fetchFriendEntryDetail(
     .single();
 
   if (error || !data) return null;
+  // 주소의 친구가 쓴 기록만 연다 — 내가 볼 수 있는 다른 친구의 기록 id가 와도 이 친구 이름 아래 보이지 않게 한다
+  if (data.user_books.user_id !== profile.id) return null;
 
   const isLiked = data.likes?.some((like) => like.user_id === user.id) ?? false;
   const likeCount = data.likes?.length ?? 0;
