@@ -1,0 +1,26 @@
+import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/site';
+import LegalDocument from '@/components/legal/LegalDocument';
+import { COPYRIGHT_NOTICE_POSTED, copyrightNotice } from '@/lib/legal/copyright';
+
+export const metadata: Metadata = pageMetadata({
+  title: '저작권 침해 신고 안내 | Readiary',
+  description: 'Readiary에서 저작권 침해를 신고하는 방법과 처리 절차입니다.',
+  path: '/copyright',
+});
+
+/**
+ * 저작권 침해 신고 안내 — 로그인 없이 누구나 본다. 권리자는 대개 회원이 아니므로
+ * 랜딩 바닥글과 공유 화면에서 바로 오도록 링크를 둔다(저작권법 제103조 제4항의 "쉽게 알 수 있도록").
+ */
+export default function CopyrightPage() {
+  return (
+    <LegalDocument
+      seal="Copyright"
+      title="저작권 침해 신고 안내"
+      effective={`${COPYRIGHT_NOTICE_POSTED}부터 게시`}
+      body={copyrightNotice()}
+      sibling={{ href: '/terms', label: '서비스 이용 약관' }}
+    />
+  );
+}

@@ -7,7 +7,7 @@ export const SITE_TITLE = 'Readiary | 당신의 독서 일기';
 export const SITE_DESCRIPTION = '하루하루의 독서를 기록하고, 친구들과 공유하세요.';
 
 /** 검색에 올리는 공개 화면 — sitemap.xml에 싣고, 화면마다 같은 주소를 canonical로 적는다 */
-export const INDEXED_PATHS = ['/', '/signup', '/terms', '/privacy'] as const;
+export const INDEXED_PATHS = ['/', '/signup', '/terms', '/privacy', '/copyright'] as const;
 
 type PageMeta = { title: string; description: string; path: string };
 

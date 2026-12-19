@@ -37,6 +37,7 @@ describe('sitemap.xml', () => {
       'https://www.readiary.net/signup',
       'https://www.readiary.net/terms',
       'https://www.readiary.net/privacy',
+      'https://www.readiary.net/copyright',
     ]);
     const list = disallowed();
     for (const path of INDEXED_PATHS) {
