@@ -25,7 +25,7 @@ export default function TermsPage() {
               announced: TERMS_REVISION.announced,
               effective: TERMS_REVISION.effective,
               changes: TERMS_REVISION.changes,
-              previous: { href: '/terms/2026-12-13', label: '지난 판(2026년 12월 13일 시행) 보기' },
+              previous: { href: '/terms/2026-12-22', label: '지난 판(2026년 12월 22일 시행) 보기' },
             }
           : undefined
       }

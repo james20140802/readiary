@@ -48,6 +48,16 @@ export default function ShareEntryView({ entry }: { entry: PublicShareEntry }) {
             Readiary에서 나의 문장 기록하기
           </Link>
         </Button>
+        {/* 권리자는 대개 회원이 아니라 이 화면으로 처음 온다 — 신고 창구를 여기서 바로 찾게 한다(저작권법 제103조 제4항) */}
+        <p className="mt-8 font-sans text-caption text-ink-faint">
+          <Link
+            href="/copyright"
+            prefetch={false}
+            className="inline-flex min-h-11 items-center rounded-sm underline underline-offset-[3px] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            저작권 침해 신고
+          </Link>
+        </p>
       </div>
     </div>
   );
