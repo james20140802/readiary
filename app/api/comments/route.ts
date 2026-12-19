@@ -1,3 +1,4 @@
+import { serverError } from '@/lib/api/errors';
 import { unauthorized } from '@/lib/api/auth';
 import { trackServer } from '@/lib/analytics/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -44,7 +45,7 @@ export async function GET(request: Request) {
     .eq('entry_id', entryId)
     .order('created_at', { ascending: true }); // 과거 순 정렬
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return serverError('comments', error);
   return NextResponse.json(data);
 }
 
@@ -145,7 +146,7 @@ export async function POST(request: Request) {
     }
     return NextResponse.json({ error: 'Comment ID already used' }, { status: 409 });
   }
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return serverError('comments', error);
 
   // 알림을 이 댓글 행에 매단다 — 댓글을 지우면 알림도 DB에서 함께 사라진다
   await notifyEntryEvent(supabase, entryId, 'comment', data.id);
@@ -179,7 +180,7 @@ export async function DELETE(request: Request) {
     .eq('id', commentId)
     .eq('user_id', user.id); // 한 번 더 본인 확인
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return serverError('comments', error);
 
   return NextResponse.json({ success: true });
 }

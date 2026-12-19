@@ -4,6 +4,11 @@ on:
   pull_request:
     branches: [main]
 
+# 점수 댓글을 다는 데 필요한 권한만 준다
+permissions:
+  contents: read
+  pull-requests: write
+
 jobs:
   lighthouse:
     name: Run Lighthouse CI
@@ -11,15 +16,14 @@ jobs:
     env:
       NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
-      KAKAO_REST_API_KEY: ${{ secrets.KAKAO_REST_API_KEY }}
       NEXT_PUBLIC_EMAIL_REDIRECT_TO: ${{ secrets.NEXT_PUBLIC_EMAIL_REDIRECT_TO }}
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 20
           cache: npm
@@ -46,7 +50,7 @@ jobs:
       - name: Format lighthouse score
         id: format_lighthouse_score
         continue-on-error: true
-        uses: actions/github-script@v3
+        uses: actions/github-script@ffc2c79a5b2490bd33e0a41c1de74b877714d736 # v3
         with:
           github-token: ${{secrets.GITHUB_TOKEN}}
           script: |
@@ -94,7 +98,7 @@ jobs:
 
       - name: comment PR
         continue-on-error: true
-        uses: unsplash/comment-on-pr@v1.3.0
+        uses: unsplash/comment-on-pr@ffe8f97ccc63ce12c3c23c6885b169db67958d3b # v1.3.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:

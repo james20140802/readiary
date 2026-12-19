@@ -1,3 +1,4 @@
+import { serverError } from '@/lib/api/errors';
 import { unauthorized } from '@/lib/api/auth';
 // /app/api/friends/send/route.ts
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -46,13 +47,13 @@ export async function POST(req: Request) {
       .eq('user_id', userId)
       .eq('friend_id', friendId)
       .maybeSingle();
-    if (readError) return NextResponse.json({ error: readError.message }, { status: 500 });
+    if (readError) return serverError('friends/send', readError);
     if (existing?.status === 'pending' || existing?.status === 'accepted') {
       return NextResponse.json({ success: true, status: existing.status, already_exists: true });
     }
     return NextResponse.json({ error: 'Friend request state changed' }, { status: 409 });
   }
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return serverError('friends/send', error);
 
   await notifyFriendEvent(supabase, friendId, 'friend_request');
 

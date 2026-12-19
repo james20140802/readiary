@@ -1,3 +1,4 @@
+import { serverError } from '@/lib/api/errors';
 import { unauthorized } from '@/lib/api/auth';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
@@ -21,7 +22,7 @@ export async function DELETE(req: Request) {
     .eq('status', 'pending')
     .select('id');
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return serverError('friends/cancel', error);
 
   if (!data?.length)
     return NextResponse.json(
