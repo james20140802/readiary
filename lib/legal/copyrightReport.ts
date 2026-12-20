@@ -1,9 +1,9 @@
 /**
  * 저작권 침해 신고 폼 — 권리자는 대개 회원이 아니므로 로그인 없이 /copyright 에서 보낸다.
  *
- * 신고는 DB에 쌓지 않고 운영자 메일함(`NEXT_PUBLIC_SUPPORT_EMAIL`)으로만 보낸다. 처리 기한(중단 뒤 3일 안에 통보)을
- * 지키려면 운영자가 곧바로 알아야 하고, 신고자의 개인정보를 서비스 DB에 따로 두지 않기 위해서다.
- * 신고자 메일 주소는 답장 주소(reply_to)로만 쓰고, 그 주소로 서비스가 메일을 보내지 않는다(남의 주소로 메일을 쏘는 데 쓰이지 않게).
+ * 신고는 DB(`copyright_reports`, 서버만 읽고 쓴다)에 보관하고, 운영자에게는 "새 신고 n건" 알림만 하루 한 통까지
+ * 메일로 보낸다(lib/legal/copyrightNotice.ts). 신고가 몰려도 가입 메일과 같이 쓰는 발송 한도를 쓰지 않고,
+ * 메일함에 신고인 정보가 쌓이지 않는다. 서비스는 신고자 주소로 메일을 보내지 않는다(남의 주소로 메일을 쏘는 데 쓰이지 않게).
  */
 
 export const REPORT_LIMITS = {
@@ -20,10 +20,10 @@ export const REPORT_LIMITS = {
 /** 사람이 폼을 읽고 채우는 데 걸리는 최소 시간 — 이보다 빨리 오면 자동 제출로 본다 */
 export const REPORT_MIN_FILL_MS = 3000;
 /**
- * 하루(KST) 동안 폼으로 받는 신고 수. 로그인 없이 받는 폼이라 한 사람이 운영자 메일함과 가입 메일과 같이 쓰는
- * 발송 한도(Resend 하루 100통)를 다 쓰지 못하게 한다. 넘으면 안내한 전자우편으로 받는다.
+ * 하루(KST) 동안 폼으로 받는 신고 수. 로그인 없이 받는 폼이라 자동 요청이 DB를 끝없이 채우지 못하게 묶는다.
+ * 넘으면 안내한 전자우편으로 받는다. 메일은 신고 수와 상관없이 하루 한 통이라 이 수는 넉넉히 둔다.
  */
-export const REPORT_DAILY_LIMIT = 20;
+export const REPORT_DAILY_LIMIT = 100;
 
 export interface CopyrightReport {
   name: string;
@@ -112,33 +112,20 @@ export function parseCopyrightReport(body: unknown): ReportParse {
   };
 }
 
-/** 운영자에게 가는 메일 — 처리 기한을 함께 적어 놓친 단계가 없게 한다 */
-export function reportEmail(report: CopyrightReport, receivedAt: Date) {
-  const received = receivedAt.toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' });
-  const subject = `[Readiary] 저작권 침해 신고: ${report.workTitle}`.slice(0, 200);
-  const text = `저작권 침해 신고가 접수되었어요 (${received}, 한국 시간).
+/** 운영자에게 가는 알림 메일 — 신고 내용과 신고인 정보는 넣지 않고, 건수와 처리 순서만 적는다 */
+export function noticeEmail(count: number) {
+  const subject = `[Readiary] 새 저작권 침해 신고 ${count}건`;
+  const text = `지난 알림 뒤로 저작권 침해 신고가 ${count}건 들어왔어요.
 
-신고자: ${report.name}
-전자우편: ${report.email}
-전화번호: ${report.phone ?? '적지 않음'}
-
-저작물 제목: ${report.workTitle}
-저작자: ${report.workAuthor ?? '적지 않음'}
-
-침해된 위치:
-${report.location}
-
-권리를 보여 주는 내용:
-${report.evidence}
-
-요청 내용:
-${report.details ?? '적지 않음'}
+Supabase 대시보드의 Table Editor에서 copyright_reports 표를 열어 확인해 주세요.
+처리를 마치면 그 행의 handled_at에 날짜를 넣어 주세요. 그날부터 1년이 지나면 자동으로 지워져요.
 
 ---
 처리 순서(저작권법 제103조, 시행령 제41조~제43조)
 1. 권리 소명이 있으면 지체 없이 해당 기록을 보이지 않게 한다.
-2. 중단한 날부터 3일 안에 신고자와 기록을 올린 회원에게 알리고, 회원에게는 30일 안에 재개를 요구할 수 있다고 알린다.
-3. 회원이 재개를 요구하면 3일 안에 확인하고, 정당하면 요구받은 날부터 7일 뒤 14일 안에 다시 보이게 하며 그 날짜를 신고자에게 미리 알린다.
-이 메일에 답장하면 신고자에게 갑니다.`;
-  return { subject: subject.replace(/[\r\n]/g, ' '), text };
+2. 중단한 날부터 3일 안에 신고자와 기록을 올린 회원에게 알리고, 회원에게는 신고서 사본과 함께 30일 안에 재개를 요구할 수 있다고 알린다.
+3. 회원이 재개를 요구하면 3일 안에 확인하고, 정당하면 요구받은 날부터 7일 뒤 14일 안에 다시 보이게 하며 그 날짜를 신고자에게 미리 알린다. 신고자가 그 전에 소송을 냈다고 알려 오면 재개하지 않는다.
+
+이 메일은 하루 한 통까지만 가요.`;
+  return { subject, text };
 }
