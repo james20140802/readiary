@@ -104,6 +104,7 @@ describe('POST /api/copyright-reports', () => {
     expect(sent.subject).toBe('[Readiary] 새 저작권 침해 신고 2건');
     expect(JSON.stringify(sent)).not.toContain('owner@example.com');
     expect(JSON.stringify(sent)).not.toContain('어떤 책');
+    expect(rpc).toHaveBeenCalledWith('confirm_copyright_notice', { p_day: '2026-12-20' });
   });
 
   it('오늘 이미 알렸으면 메일을 보내지 않는다', async () => {
@@ -120,6 +121,7 @@ describe('POST /api/copyright-reports', () => {
     const response = await POST(post(valid()));
     expect(response.status).toBe(200);
     expect(rpc).toHaveBeenCalledWith('release_copyright_notice', { p_day: '2026-12-20' });
+    expect(rpc).not.toHaveBeenCalledWith('confirm_copyright_notice', expect.anything());
     const logged = vi.mocked(console.error).mock.calls.flat().join(' ');
     expect(logged).not.toContain('owner@example.com');
   });

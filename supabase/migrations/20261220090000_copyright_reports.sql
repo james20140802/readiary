@@ -28,10 +28,12 @@ alter table public.copyright_reports enable row level security;
 revoke all on public.copyright_reports from public, anon, authenticated;
 grant all on public.copyright_reports to service_role;
 
--- 알림 메일을 보낸 날(KST). 하루 한 통을 넘지 않게 한다. 어떤 신고를 알렸는지는 신고 행의 notice_day가 기록한다.
+-- 알림 메일을 차지한 날(KST). 하루 한 통을 넘지 않게 한다. 어떤 신고를 알렸는지는 신고 행의 notice_day가 기록한다.
+-- 메일을 보낸 뒤 confirmed_at을 채운다. 10분이 지나도 비어 있으면(보내다 멈췄거나 되돌리기도 실패) 다음 차지가 되돌린다.
 create table public.copyright_report_notices (
   day date primary key,
-  sent_at timestamptz not null default now(),
+  claimed_at timestamptz not null default now(),
+  confirmed_at timestamptz,
   report_count int not null check (report_count > 0)
 );
 alter table public.copyright_report_notices enable row level security;
@@ -81,6 +83,16 @@ declare
   v_count int;
 begin
   perform pg_advisory_xact_lock(hashtext('public.copyright_report_notices'));
+
+  -- 보냈다는 확인 없이 10분이 지난 차지는 되돌린다 — 그 신고들은 이번이나 다음 알림이 다시 센다
+  update public.copyright_reports r set notice_day = null
+    where r.notice_day in (
+      select n.day from public.copyright_report_notices n
+      where n.confirmed_at is null and n.claimed_at < now() - interval '10 minutes'
+    );
+  delete from public.copyright_report_notices n
+    where n.confirmed_at is null and n.claimed_at < now() - interval '10 minutes';
+
   if exists (select 1 from public.copyright_report_notices n where n.day = v_day) then return; end if;
 
   delete from public.copyright_reports r where r.handled_at < now() - interval '1 year';
@@ -97,6 +109,15 @@ $$;
 revoke all on function public.claim_copyright_notice() from public, anon, authenticated;
 grant execute on function public.claim_copyright_notice() to service_role;
 
+-- 메일을 보냈다고 확인한다. 확인하지 못해도 10분 뒤 다음 차지가 되돌려 다시 보낸다(빠지느니 두 번 가는 쪽).
+create function public.confirm_copyright_notice(p_day date)
+returns void
+language sql security definer set search_path = '' as $$
+  update public.copyright_report_notices set confirmed_at = now() where day = p_day;
+$$;
+revoke all on function public.confirm_copyright_notice(date) from public, anon, authenticated;
+grant execute on function public.confirm_copyright_notice(date) to service_role;
+
 -- 차지한 알림을 되돌린다 — 메일을 보내지 못했을 때 다음 접수나 정기 작업이 다시 보내게 한다.
 -- 자정을 넘겨 되돌려도 차지한 그날(p_day)의 표시만 지운다.
 create function public.release_copyright_notice(p_day date)
@@ -106,7 +127,7 @@ begin
   if p_day is null then raise exception 'day is required'; end if;
   perform pg_advisory_xact_lock(hashtext('public.copyright_report_notices'));
   update public.copyright_reports r set notice_day = null where r.notice_day = p_day;
-  delete from public.copyright_report_notices n where n.day = p_day;
+  delete from public.copyright_report_notices n where n.day = p_day and n.confirmed_at is null;
 end;
 $$;
 revoke all on function public.release_copyright_notice(date) from public, anon, authenticated;

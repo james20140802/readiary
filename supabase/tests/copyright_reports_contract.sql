@@ -82,6 +82,22 @@ begin
 end;
 $$;
 
+-- 보냈다는 확인 없이 10분이 지난 차지는 다음 차지가 되돌려 다시 센다(되돌리기마저 실패한 경우).
+do $$
+declare v_today date := (now() at time zone 'Asia/Seoul')::date; n int;
+begin
+  delete from public.copyright_report_notices;
+  update public.copyright_reports set notice_day = null;
+  n := t.claim();
+  if n = 0 then raise exception 'must claim pending reports'; end if;
+  update public.copyright_report_notices set claimed_at = now() - interval '11 minutes';
+  if t.claim() <> n then raise exception 'stale unconfirmed claim must be retried'; end if;
+  perform public.confirm_copyright_notice(v_today);
+  update public.copyright_report_notices set claimed_at = now() - interval '11 minutes';
+  if t.claim() <> 0 then raise exception 'confirmed notice must not be retried'; end if;
+end;
+$$;
+
 -- 자정을 넘겨 되돌려도 차지한 날의 표시만 지운다 — 그 뒤 차지한 다른 날의 알림은 그대로다.
 do $$
 declare v_today date := (now() at time zone 'Asia/Seoul')::date;
@@ -128,6 +144,7 @@ begin
     end if;
     if has_function_privilege(r, 'public.claim_copyright_notice()', 'execute') then raise exception '% must not claim', r; end if;
     if has_function_privilege(r, 'public.release_copyright_notice(date)', 'execute') then raise exception '% must not release', r; end if;
+    if has_function_privilege(r, 'public.confirm_copyright_notice(date)', 'execute') then raise exception '% must not confirm', r; end if;
     if has_table_privilege(r, 'public.copyright_reports', 'select') then raise exception '% must not read reports', r; end if;
     if has_table_privilege(r, 'public.copyright_report_notices', 'select') then raise exception '% must not read notices', r; end if;
   end loop;
