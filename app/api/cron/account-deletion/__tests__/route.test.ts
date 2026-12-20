@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   remove: vi.fn(),
   deleteUser: vi.fn(),
   recheck: vi.fn(),
+  notice: vi.fn(),
 }));
 
 vi.mock('@/lib/account/admin', () => ({
@@ -25,6 +26,8 @@ vi.mock('@/lib/account/admin', () => ({
 vi.mock('@/lib/analytics/deletion', () => ({
   processAnalyticsDeletionQueue: mocks.analytics,
 }));
+
+vi.mock('@/lib/legal/copyrightNotice', () => ({ sendCopyrightNotice: mocks.notice }));
 
 import { GET } from '../route';
 
@@ -58,6 +61,7 @@ beforeEach(() => {
   mocks.analytics.mockResolvedValue({ deleted: 0, failed: 0 });
   mocks.deleteUser.mockResolvedValue({ error: null });
   mocks.recheck.mockResolvedValue({ data: { user_id: UID }, error: null });
+  mocks.notice.mockResolvedValue('none');
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -79,6 +83,7 @@ describe('GET /api/cron/account-deletion', () => {
       pruned: 2,
       deferred: 0,
       analytics_failed: 0,
+      copyright_notice: 'none',
     });
     const removed = mocks.remove.mock.calls.flatMap((c) => c[0] as string[]);
     expect(removed).toHaveLength(150);
@@ -137,6 +142,7 @@ describe('GET /api/cron/account-deletion', () => {
       pruned: 0,
       deferred: 2,
       analytics_failed: 0,
+      copyright_notice: 'deferred',
     });
     expect(mocks.deleteUser).toHaveBeenCalledTimes(1);
     expect(mocks.deleteUser).toHaveBeenCalledWith(A);
@@ -179,6 +185,7 @@ describe('GET /api/cron/account-deletion', () => {
       pruned: 2,
       deferred: 0,
       analytics_failed: 0,
+      copyright_notice: 'none',
     });
     expect(mocks.deleteUser).not.toHaveBeenCalled();
     expect(mocks.rpc).toHaveBeenCalledWith('prune_account_purges');
@@ -201,6 +208,7 @@ describe('GET /api/cron/account-deletion', () => {
       pruned: 2,
       deferred: 0,
       analytics_failed: 0,
+      copyright_notice: 'none',
     });
     expect(mocks.deleteUser).not.toHaveBeenCalled();
   });
@@ -214,6 +222,7 @@ describe('GET /api/cron/account-deletion', () => {
       pruned: 2,
       deferred: 0,
       analytics_failed: 0,
+      copyright_notice: 'none',
     });
     expect(mocks.rpc).toHaveBeenCalledWith('record_account_purge', { p_user: UID });
   });
@@ -304,5 +313,28 @@ describe('GET /api/cron/account-deletion', () => {
   it('never leaks the user id', async () => {
     mocks.remove.mockResolvedValue({ data: null, error: { message: UID } });
     expect(await (await call()).text()).not.toContain(UID);
+  });
+});
+
+describe('저작권 신고 알림', () => {
+  it('정기 작업이 새 신고 알림을 보내고 결과를 돌려준다', async () => {
+    mocks.notice.mockResolvedValue('sent');
+    const res = await call();
+    expect(mocks.notice).toHaveBeenCalledTimes(1);
+    expect(await res.json()).toMatchObject({ copyright_notice: 'sent' });
+  });
+
+  it('계정 삭제에 시간을 많이 쓰면 알림을 다음 실행으로 미룬다', async () => {
+    const now = vi.spyOn(performance, 'now');
+    now.mockReturnValueOnce(0).mockReturnValue(40_000);
+    const res = await call();
+    expect(mocks.notice).not.toHaveBeenCalled();
+    expect(await res.json()).toMatchObject({ copyright_notice: 'deferred' });
+  });
+
+  it('알림이 실패해도 계정 삭제 결과는 그대로다', async () => {
+    mocks.notice.mockRejectedValue(new Error('x'));
+    const res = await call();
+    expect(await res.json()).toMatchObject({ copyright_notice: 'failed' });
   });
 });
