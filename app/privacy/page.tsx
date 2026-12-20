@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { pageMetadata } from '@/lib/site';
 import LegalDocument from '@/components/legal/LegalDocument';
-import { PRIVACY_EFFECTIVE, PRIVACY_POLICY, PRIVACY_REVISION } from '@/lib/legal/texts';
+import { PRIVACY_EFFECTIVE, PRIVACY_NOTICE_REVISION, PRIVACY_POLICY } from '@/lib/legal/texts';
 import { privacyRevisionVisible } from '@/lib/legal/revision';
 
 export const metadata: Metadata = pageMetadata({
@@ -23,12 +23,12 @@ export default function PrivacyPage() {
       revision={
         privacyRevisionVisible()
           ? {
-              announced: PRIVACY_REVISION.announced,
-              effective: PRIVACY_REVISION.effective,
-              changes: PRIVACY_REVISION.changes,
+              announced: PRIVACY_NOTICE_REVISION.announced,
+              effective: PRIVACY_NOTICE_REVISION.effective,
+              changes: PRIVACY_NOTICE_REVISION.changes,
               previous: {
-                href: '/privacy/2026-12-13',
-                label: '지난 판(2026년 12월 13일 시행) 보기',
+                href: '/privacy/2026-12-22',
+                label: '지난 판(2026년 12월 22일 시행) 보기',
               },
             }
           : undefined
