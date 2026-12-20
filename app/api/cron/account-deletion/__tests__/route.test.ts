@@ -142,7 +142,7 @@ describe('GET /api/cron/account-deletion', () => {
       pruned: 0,
       deferred: 2,
       analytics_failed: 0,
-      copyright_notice: 'none',
+      copyright_notice: 'deferred',
     });
     expect(mocks.deleteUser).toHaveBeenCalledTimes(1);
     expect(mocks.deleteUser).toHaveBeenCalledWith(A);
@@ -322,6 +322,14 @@ describe('저작권 신고 알림', () => {
     const res = await call();
     expect(mocks.notice).toHaveBeenCalledTimes(1);
     expect(await res.json()).toMatchObject({ copyright_notice: 'sent' });
+  });
+
+  it('계정 삭제에 시간을 많이 쓰면 알림을 다음 실행으로 미룬다', async () => {
+    const now = vi.spyOn(performance, 'now');
+    now.mockReturnValueOnce(0).mockReturnValue(40_000);
+    const res = await call();
+    expect(mocks.notice).not.toHaveBeenCalled();
+    expect(await res.json()).toMatchObject({ copyright_notice: 'deferred' });
   });
 
   it('알림이 실패해도 계정 삭제 결과는 그대로다', async () => {

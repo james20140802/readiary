@@ -52,25 +52,24 @@ begin
 end;
 $$;
 
--- 지난 알림 뒤로 들어온 신고만 센다. 어제 보낸 알림이 있으면 그 뒤의 신고만 새 신고다.
+-- 아직 알리지 않은 신고만 센다. 어제 알린 신고는 다시 세지 않는다.
 do $$
 declare n int;
 begin
-  update public.copyright_report_notices set day = day - 1, sent_at = now() - interval '1 minute';
-  update public.copyright_reports set created_at = now() - interval '2 minutes';
+  update public.copyright_report_notices set day = day - 1;
+  update public.copyright_reports set notice_day = notice_day - 1;
   perform t.submit(100);
   n := public.claim_copyright_notice();
-  if n <> 1 then raise exception 'only reports after the last notice count, got %', n; end if;
+  if n <> 1 then raise exception 'only unnoticed reports count, got %', n; end if;
 end;
 $$;
 
--- 새 신고가 없으면 알림을 차지하지 않는다.
+-- 알림 기록이 30일이 지나 지워져도, 이미 알린 신고를 다시 새 신고로 세지 않는다.
 do $$
 declare n int;
 begin
   delete from public.copyright_report_notices;
-  insert into public.copyright_report_notices (day, sent_at, report_count)
-    values ((now() at time zone 'Asia/Seoul')::date - 1, now(), 1);
+  update public.copyright_reports set notice_day = (now() at time zone 'Asia/Seoul')::date - 40;
   n := public.claim_copyright_notice();
   if n <> 0 then raise exception 'no new reports must give 0, got %', n; end if;
   if exists (select 1 from public.copyright_report_notices where day = (now() at time zone 'Asia/Seoul')::date) then
