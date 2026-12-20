@@ -70,46 +70,46 @@ revoke all on function public.submit_copyright_report(text, text, text, text, te
 grant execute on function public.submit_copyright_report(text, text, text, text, text, text, text, text, int)
   to service_role;
 
--- 오늘(KST) 알림을 아직 보내지 않았고 아직 알리지 않은 신고가 있으면, 그 신고들에 오늘 날짜를 찍고 건수를 돌려준다.
--- 보낼 것이 없거나 오늘 이미 보냈으면 0. 이 함수가 끝난 뒤에 저장된 신고는 notice_day가 비어 있으므로
--- 다음 알림이 센다(접수와 알림이 겹쳐도 빠지는 신고가 없다). 메일을 보내지 못하면 release_copyright_notice로 되돌린다.
+-- 오늘(KST) 알림을 아직 보내지 않았고 아직 알리지 않은 신고가 있으면, 그 신고들에 오늘 날짜를 찍고 그 날과 건수를 돌려준다.
+-- 보낼 것이 없거나 오늘 이미 보냈으면 행을 돌려주지 않는다. 이 함수가 끝난 뒤에 저장된 신고는 notice_day가 비어 있으므로
+-- 다음 알림이 센다(접수와 알림이 겹쳐도 빠지는 신고가 없다). 메일을 보내지 못하면 돌려받은 날로 release_copyright_notice를 부른다.
 create function public.claim_copyright_notice()
-returns int
+returns table (notice_day date, report_count int)
 language plpgsql security definer set search_path = '' as $$
 declare
   v_day date := (now() at time zone 'Asia/Seoul')::date;
   v_count int;
 begin
   perform pg_advisory_xact_lock(hashtext('public.copyright_report_notices'));
-  if exists (select 1 from public.copyright_report_notices where day = v_day) then return 0; end if;
+  if exists (select 1 from public.copyright_report_notices n where n.day = v_day) then return; end if;
 
-  delete from public.copyright_reports where handled_at < now() - interval '1 year';
-  delete from public.copyright_report_notices where day < v_day - 30;
+  delete from public.copyright_reports r where r.handled_at < now() - interval '1 year';
+  delete from public.copyright_report_notices n where n.day < v_day - 30;
 
-  update public.copyright_reports set notice_day = v_day where notice_day is null;
+  update public.copyright_reports r set notice_day = v_day where r.notice_day is null;
   get diagnostics v_count = row_count;
-  if v_count = 0 then return 0; end if;
+  if v_count = 0 then return; end if;
 
   insert into public.copyright_report_notices (day, report_count) values (v_day, v_count);
-  return v_count;
+  return query select v_day, v_count;
 end;
 $$;
 revoke all on function public.claim_copyright_notice() from public, anon, authenticated;
 grant execute on function public.claim_copyright_notice() to service_role;
 
--- 오늘 차지한 알림을 되돌린다 — 메일을 보내지 못했을 때 다음 접수나 정기 작업이 다시 보내게 한다.
-create function public.release_copyright_notice()
+-- 차지한 알림을 되돌린다 — 메일을 보내지 못했을 때 다음 접수나 정기 작업이 다시 보내게 한다.
+-- 자정을 넘겨 되돌려도 차지한 그날(p_day)의 표시만 지운다.
+create function public.release_copyright_notice(p_day date)
 returns void
 language plpgsql security definer set search_path = '' as $$
-declare
-  v_day date := (now() at time zone 'Asia/Seoul')::date;
 begin
+  if p_day is null then raise exception 'day is required'; end if;
   perform pg_advisory_xact_lock(hashtext('public.copyright_report_notices'));
-  update public.copyright_reports set notice_day = null where notice_day = v_day;
-  delete from public.copyright_report_notices where day = v_day;
+  update public.copyright_reports r set notice_day = null where r.notice_day = p_day;
+  delete from public.copyright_report_notices n where n.day = p_day;
 end;
 $$;
-revoke all on function public.release_copyright_notice() from public, anon, authenticated;
-grant execute on function public.release_copyright_notice() to service_role;
+revoke all on function public.release_copyright_notice(date) from public, anon, authenticated;
+grant execute on function public.release_copyright_notice(date) to service_role;
 
 commit;

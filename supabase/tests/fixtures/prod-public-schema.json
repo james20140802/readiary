@@ -1660,7 +1660,7 @@
     ["set_analytics_opt_out", "p_opted_out boolean"],
     ["get_analytics_identity_for", "p_user uuid"],
     ["claim_copyright_notice", ""],
-    ["release_copyright_notice", ""],
+    ["release_copyright_notice", "p_day date"],
     [
       "submit_copyright_report",
       "p_name text, p_email text, p_phone text, p_work_title text, p_work_author text, p_location text, p_evidence text, p_details text, p_daily_limit integer"
