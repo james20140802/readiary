@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { REPORT_DAILY_LIMIT } from '@/lib/legal/copyrightReport';
 import { POST } from '../route';
 
 vi.mock('@/lib/legal/contact', () => ({ SUPPORT_EMAIL: 'help@example.com' }));
+
+const rpc = vi.fn();
+vi.mock('@supabase/supabase-js', () => ({ createClient: () => ({ rpc }) }));
 
 const ORIGIN = 'http://localhost';
 const fetchMock = vi.fn();
@@ -17,7 +21,7 @@ const valid = () => ({
   details: '',
   confirm: true,
   website: '',
-  startedAt: Date.now() - 60_000,
+  elapsedMs: 60_000,
 });
 
 const post = (body: unknown, origin: string | null = ORIGIN) =>
@@ -32,6 +36,9 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);
   vi.stubEnv('RESEND_API_KEY', 'test-key');
   vi.stubEnv('REPORT_EMAIL_FROM', 'Readiary <no-reply@example.com>');
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://db.example.com');
+  vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'service-key');
+  rpc.mockReset().mockResolvedValue({ data: true, error: null });
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
@@ -83,6 +90,34 @@ describe('POST /api/copyright-reports', () => {
     expect(response.status).toBe(502);
     const logged = vi.mocked(console.error).mock.calls.flat().join(' ');
     expect(logged).not.toContain('owner@example.com');
+  });
+
+  it('메일을 보내기 전에 오늘 접수 한 건을 DB에서 차지한다', async () => {
+    await POST(post(valid()));
+    expect(rpc).toHaveBeenCalledWith('claim_copyright_report', {
+      p_daily_limit: REPORT_DAILY_LIMIT,
+    });
+  });
+
+  it('하루 상한을 넘으면 429로 전자우편 신고를 안내하고 보내지 않는다', async () => {
+    rpc.mockResolvedValue({ data: false, error: null });
+    const response = await POST(post(valid()));
+    expect(response.status).toBe(429);
+    expect((await response.json()).error).toContain('전자우편');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('상한을 확인하지 못하면 보내지 않고 503이다(DB 오류·설정 누락)', async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: 'missing function' } });
+    expect((await POST(post(valid()))).status).toBe(503);
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', '');
+    expect((await POST(post(valid()))).status).toBe(503);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('자동 제출로 보이면 상한을 쓰지 않는다', async () => {
+    await POST(post({ ...valid(), elapsedMs: 10 }));
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it('메일 설정이 없으면 503으로 전자우편 신고를 안내한다', async () => {

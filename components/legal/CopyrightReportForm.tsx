@@ -25,10 +25,11 @@ type Status = 'idle' | 'sending' | 'sent';
  * `website` 칸은 사람에게 보이지 않는 빈칸이다(자동 제출 거르기).
  */
 export default function CopyrightReportForm() {
-  // 폼을 연 시각 — 서버가 너무 빠른 제출(자동 제출)을 거르는 데 쓴다
-  const startedAt = useRef(0);
+  // 폼을 연 시점 — 보낼 때까지 걸린 시간으로 서버가 너무 빠른 제출(자동 제출)을 거른다.
+  // 기기 시계와 상관없도록 시각이 아니라 이 페이지 안에서 잰 경과 시간만 보낸다.
+  const openedAt = useRef<number | null>(null);
   useEffect(() => {
-    startedAt.current = Date.now();
+    openedAt.current = performance.now();
   }, []);
   const [status, setStatus] = useState<Status>('idle');
   const [errors, setErrors] = useState<ReportField[]>([]);
@@ -55,7 +56,7 @@ export default function CopyrightReportForm() {
           details: value('details'),
           confirm: form.get('confirm') === 'on',
           website: value('website'),
-          startedAt: startedAt.current,
+          elapsedMs: openedAt.current === null ? 0 : performance.now() - openedAt.current,
         }),
       });
       const result = await response.json().catch(() => null);

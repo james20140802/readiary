@@ -19,6 +19,11 @@ export const REPORT_LIMITS = {
 
 /** 사람이 폼을 읽고 채우는 데 걸리는 최소 시간 — 이보다 빨리 오면 자동 제출로 본다 */
 export const REPORT_MIN_FILL_MS = 3000;
+/**
+ * 하루(KST) 동안 폼으로 받는 신고 수. 로그인 없이 받는 폼이라 한 사람이 운영자 메일함과 가입 메일과 같이 쓰는
+ * 발송 한도(Resend 하루 100통)를 다 쓰지 못하게 한다. 넘으면 안내한 전자우편으로 받는다.
+ */
+export const REPORT_DAILY_LIMIT = 20;
 
 export interface CopyrightReport {
   name: string;
@@ -55,15 +60,16 @@ function oneLine(value: unknown, max: number): string | null {
 
 /**
  * 폼 본문을 검사한다. `website`는 사람에게 보이지 않는 빈칸(봇 걸러 내기)이고,
- * `startedAt`은 폼을 연 시각(ms)이다.
+ * `elapsedMs`는 폼을 연 뒤 보낼 때까지 걸린 시간(ms)이다. 브라우저 안에서 잰 경과 시간이라
+ * 기기 시계가 서버와 달라도 사람의 제출을 잘못 거르지 않는다.
  */
-export function parseCopyrightReport(body: unknown, now: number = Date.now()): ReportParse {
+export function parseCopyrightReport(body: unknown): ReportParse {
   if (!body || typeof body !== 'object') return { ok: false, reason: 'invalid', fields: [] };
   const b = body as Record<string, unknown>;
 
   if (typeof b.website === 'string' && b.website.trim() !== '') return { ok: false, reason: 'bot' };
-  const startedAt = typeof b.startedAt === 'number' ? b.startedAt : NaN;
-  if (!Number.isFinite(startedAt) || startedAt <= 0 || now - startedAt < REPORT_MIN_FILL_MS)
+  const elapsed = typeof b.elapsedMs === 'number' ? b.elapsedMs : NaN;
+  if (!Number.isFinite(elapsed) || elapsed < REPORT_MIN_FILL_MS)
     return { ok: false, reason: 'bot' };
 
   const fields: ReportField[] = [];
