@@ -6,8 +6,9 @@
  * (성명과 소속, 전화번호·팩스번호·전자우편주소, 우편물을 받을 주소).
  * 절차의 기한(통보 3일, 재개 요구 30일, 재개 예정일 7~14일)은 시행령 제41조~제43조를 따른다.
  *
- * 전화번호와 주소는 운영자 개인 정보라 코드에 박지 않고 env로 받는다(연락 메일과 같은 방식).
- * 비어 있으면 "준비 중"으로 표시한다 — 이 상태로는 제44조의 공지 항목을 다 채우지 못하므로 운영 env를 채워야 한다.
+ * 전화번호는 운영자 개인 정보라 코드에 박지 않고 env로 받는다(연락 메일과 같은 방식). 비어 있으면 "준비 중"으로 표시한다.
+ * 우편 주소는 운영자 집 주소를 상시 공개하지 않기로 해(2026-12-20 운영자 결정) 요청하면 알려 주는 문구로 둔다.
+ * 제44조 문언(상시 표시)에는 못 미친다 — 주소를 마련하면 `address`에 넣는다.
  */
 
 import { SUPPORT_EMAIL } from './contact';
@@ -21,6 +22,7 @@ export interface CopyrightAgent {
   email: string | null;
   phone: string | null;
   fax: string | null;
+  /** 상시 공개할 우편 주소가 없으면 null — 요청 시 안내 문구가 대신 실린다 */
   address: string | null;
 }
 
@@ -37,16 +39,19 @@ export function copyrightAgent(source: NodeJS.ProcessEnv = process.env): Copyrig
     email: env(source.NEXT_PUBLIC_SUPPORT_EMAIL) ?? SUPPORT_EMAIL,
     phone: env(source.NEXT_PUBLIC_COPYRIGHT_AGENT_PHONE),
     fax: env(source.NEXT_PUBLIC_COPYRIGHT_AGENT_FAX),
-    address: env(source.NEXT_PUBLIC_COPYRIGHT_AGENT_ADDRESS),
+    address: null,
   };
 }
 
 const PENDING = '준비 중';
 
-/** 공지 항목이 모두 채워졌는지 — 운영 env 점검과 테스트가 쓴다(팩스는 없으면 "없음"으로 공지한다) */
+/** 운영 env로 채우는 항목(전자우편·전화)이 채워졌는지 — 운영 점검과 테스트가 쓴다 */
 export function copyrightAgentComplete(agent: CopyrightAgent): boolean {
-  return Boolean(agent.email && agent.phone && agent.address);
+  return Boolean(agent.email && agent.phone);
 }
+
+const ADDRESS_ON_REQUEST =
+  '우편으로 보내실 분은 전자우편이나 아래 신고 폼으로 요청하시면 받을 주소를 알려 드립니다';
 
 export function copyrightNotice(agent: CopyrightAgent = copyrightAgent()): string {
   return `Readiary(이하 "서비스")는 회원이 옮겨 적은 책의 문장을 친구, 문장 토론, 공유 링크, 달의 발췌집으로 보여 줍니다. 이 과정에서 권리자의 저작권이 침해되었다고 보시면 아래 수령인에게 알려 주세요. 저작권법 제103조와 같은 법 시행령이 정한 절차로 처리합니다.
@@ -58,7 +63,7 @@ export function copyrightNotice(agent: CopyrightAgent = copyrightAgent()): strin
 - 전자우편: ${agent.email ?? PENDING}
 - 전화번호: ${agent.phone ?? PENDING}
 - 팩스번호: ${agent.fax ?? '없음'}
-- 우편 주소: ${agent.address ?? PENDING}
+- 우편 주소: ${agent.address ?? ADDRESS_ON_REQUEST}
 
 제2조 (중단을 요청하는 방법)
 1. 저작권 등 권리를 가진 분(권리주장자)은 이 페이지 아래의 신고 폼, 또는 위 수령인의 전자우편이나 우편으로 다음 내용을 보내 주세요.

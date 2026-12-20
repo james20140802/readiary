@@ -127,6 +127,7 @@ export default function CopyrightReportForm() {
       />
       <Textarea
         name="location"
+        aria-label="문제가 된 위치"
         label="문제가 된 위치 — 공유 링크 주소나 화면 설명"
         required
         rows={2}
@@ -136,6 +137,7 @@ export default function CopyrightReportForm() {
       />
       <Textarea
         name="evidence"
+        aria-label="권리를 가졌음을 보여 주는 내용"
         label="권리를 가졌음을 보여 주는 내용 — 저작권 등록 번호, 저작자로 이름이 실린 책 정보 등"
         required
         rows={4}
@@ -145,6 +147,7 @@ export default function CopyrightReportForm() {
       />
       <Textarea
         name="details"
+        aria-label="요청 내용"
         label="요청 내용 (선택)"
         rows={3}
         fullWidth

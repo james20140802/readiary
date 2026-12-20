@@ -5,11 +5,10 @@ import { copyrightAgent, copyrightAgentComplete, copyrightNotice } from '@/lib/l
 const FULL = {
   NEXT_PUBLIC_SUPPORT_EMAIL: 'help@example.com',
   NEXT_PUBLIC_COPYRIGHT_AGENT_PHONE: '050-0000-0000',
-  NEXT_PUBLIC_COPYRIGHT_AGENT_ADDRESS: '서울특별시 어딘가 1',
 } as unknown as NodeJS.ProcessEnv;
 
 describe('저작권 침해 신고 안내 — 수령인 공지(저작권법 제103조 제4항, 시행령 제44조)', () => {
-  it('성명·소속·전자우편·전화·팩스·주소를 모두 적는다', () => {
+  it('성명·소속·전자우편·전화·팩스를 적고, 우편 주소는 요청 시 안내한다', () => {
     const text = copyrightNotice(copyrightAgent(FULL));
     for (const label of [
       '성명: 김상협',
@@ -17,7 +16,7 @@ describe('저작권 침해 신고 안내 — 수령인 공지(저작권법 제10
       '전자우편: help@example.com',
       '전화번호: 050-0000-0000',
       '팩스번호: 없음',
-      '우편 주소: 서울특별시 어딘가 1',
+      '우편 주소: 우편으로 보내실 분은',
     ]) {
       expect(text).toContain(label);
     }
