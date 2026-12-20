@@ -13,6 +13,12 @@ const PAGE = 100;
 const ACCOUNT_PURGE_BATCH = 50;
 /** 이 시간이 지나면 새 계정을 시작하지 않는다 — 시작한 계정은 maxDuration(60초) 안에 끝낼 여유를 둔다. */
 const ACCOUNT_PURGE_TIME_BUDGET_MS = 45_000;
+/**
+ * 저작권 신고 알림은 시작부터 이 시각 전에만 시작한다 — 알림을 차지한 뒤 보내고(최대 NOTICE_SEND_TIMEOUT_MS)
+ * 실패하면 되돌릴 시간을 maxDuration 안에 남긴다. 늦으면 다음 실행이나 다음 접수가 보낸다.
+ */
+const NOTICE_START_BUDGET_MS = 35_000;
+const NOTICE_SEND_TIMEOUT_MS = 10_000;
 /** 분석 삭제 요청은 시작부터 이 시각까지만 — maxDuration(60초) 전에 정리(prune)와 응답에 10초를 남긴다. */
 const ANALYTICS_TIME_BUDGET_MS = 50_000;
 
@@ -112,6 +118,16 @@ export async function GET(request: Request) {
     else if (outcome === 'failed') failed += 1;
   }
 
+  // 아직 알리지 않은 저작권 신고가 있으면 운영자에게 알린다(하루 한 통). 계정 삭제 결과와 따로 센다.
+  let copyrightNotice: string = 'deferred';
+  if (performance.now() - startedAt < NOTICE_START_BUDGET_MS) {
+    try {
+      copyrightNotice = await sendCopyrightNotice(db, NOTICE_SEND_TIMEOUT_MS);
+    } catch {
+      copyrightNotice = 'failed';
+    }
+  }
+
   // 분석 기록 삭제 요청은 남은 시간 안에서 처리한다. 계정 삭제 결과와 분리해 따로 센다.
   let analyticsFailed = 0;
   try {
@@ -119,14 +135,6 @@ export async function GET(request: Request) {
     analyticsFailed = (await processAnalyticsDeletionQueue(db, remaining)).failed;
   } catch {
     analyticsFailed = 1;
-  }
-
-  // 지난 알림 뒤로 들어온 저작권 신고가 있으면 운영자에게 알린다(하루 한 통). 계정 삭제 결과와 따로 센다.
-  let copyrightNotice: string;
-  try {
-    copyrightNotice = await sendCopyrightNotice(db);
-  } catch {
-    copyrightNotice = 'failed';
   }
 
   // 정리는 삭제 결과와 무관하게 실행한다.
