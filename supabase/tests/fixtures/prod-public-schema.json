@@ -376,7 +376,8 @@
     ],
     "copyright_report_notices": [
       ["day", "date", "NO", null],
-      ["sent_at", "timestamp with time zone", "NO", "now()"],
+      ["claimed_at", "timestamp with time zone", "NO", "now()"],
+      ["confirmed_at", "timestamp with time zone", "YES", null],
       ["report_count", "integer", "NO", null]
     ]
   },
@@ -1664,7 +1665,8 @@
     [
       "submit_copyright_report",
       "p_name text, p_email text, p_phone text, p_work_title text, p_work_author text, p_location text, p_evidence text, p_details text, p_daily_limit integer"
-    ]
+    ],
+    ["confirm_copyright_notice", "p_day date"]
   ],
   "excludedFunctions": {
     "rls_auto_enable": "Supabase 플랫폼이 붙이는 이벤트 트리거 함수(새 테이블에 RLS를 자동으로 켠다). 앱 마이그레이션이 만들지 않고, PGlite는 이벤트 트리거를 지원하지 않아 체인 테스트에서 제외한다."

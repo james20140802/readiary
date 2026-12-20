@@ -50,10 +50,12 @@ export async function sendCopyrightNotice(
       body: JSON.stringify({ from, to: [SUPPORT_EMAIL], subject, text }),
     });
     if (!response.ok) throw new Error('send failed');
-    return 'sent';
   } catch {
-    // 자정을 넘겨도 차지한 그날의 알림만 되돌린다
+    // 자정을 넘겨도 차지한 그날의 알림만 되돌린다. 되돌리기마저 실패하면 10분 뒤 다음 차지가 되돌린다.
     await db.rpc('release_copyright_notice', { p_day: claim.notice_day });
     return 'failed';
   }
+  // 보냈다고 확인한다. 확인하지 못하면 10분 뒤 다시 보낼 수 있다(빠지느니 두 번 가는 쪽).
+  await db.rpc('confirm_copyright_notice', { p_day: claim.notice_day });
+  return 'sent';
 }
