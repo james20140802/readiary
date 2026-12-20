@@ -1,5 +1,9 @@
 import { copyrightAdmin, noticeConfig, sendCopyrightNotice } from '@/lib/legal/copyrightNotice';
-import { parseCopyrightReport, REPORT_DAILY_LIMIT } from '@/lib/legal/copyrightReport';
+import {
+  parseCopyrightReport,
+  REPORT_DAILY_LIMIT,
+  reportFormOpen,
+} from '@/lib/legal/copyrightReport';
 
 const HEADERS = {
   'Cache-Control': 'private, no-store, max-age=0',
@@ -21,6 +25,10 @@ function reply(body: unknown, status = 200) {
 export async function POST(request: Request) {
   if (request.headers.get('origin') !== new URL(request.url).origin)
     return reply({ error: '이 화면에서만 신고할 수 있어요.' }, 403);
+
+  // 개인정보처리방침에 신고 정보 처리가 적히는 날 전에는 폼으로 받지 않는다
+  if (!reportFormOpen())
+    return reply({ error: `신고 폼은 아직 열리지 않았어요. ${EMAIL_INSTEAD}` }, 503);
 
   const raw = await request.text();
   if (raw.length > 12_000) return reply({ error: '내용이 너무 길어요.' }, 413);

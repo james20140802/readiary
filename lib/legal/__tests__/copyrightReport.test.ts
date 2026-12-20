@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { noticeEmail, parseCopyrightReport, REPORT_MIN_FILL_MS } from '@/lib/legal/copyrightReport';
+import {
+  noticeEmail,
+  parseCopyrightReport,
+  REPORT_FORM_OPENS_AT,
+  REPORT_MIN_FILL_MS,
+  reportFormOpen,
+} from '@/lib/legal/copyrightReport';
 
 const base = {
   name: '권리자',
@@ -50,5 +56,13 @@ describe('noticeEmail', () => {
     expect(text).toContain('3일 안에');
     expect(text).toContain('7일 뒤 14일 안에');
     expect(text).not.toContain('owner@example.com');
+  });
+});
+
+describe('reportFormOpen', () => {
+  it('개인정보처리방침 개정판 시행일 0시(KST)부터 연다', () => {
+    expect(REPORT_FORM_OPENS_AT).toBe('2026-12-29T00:00:00+09:00');
+    expect(reportFormOpen(Date.parse('2026-12-28T23:59:59+09:00'))).toBe(false);
+    expect(reportFormOpen(Date.parse('2026-12-29T00:00:00+09:00'))).toBe(true);
   });
 });

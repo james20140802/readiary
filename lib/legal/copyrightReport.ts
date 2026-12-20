@@ -25,6 +25,18 @@ export const REPORT_MIN_FILL_MS = 3000;
  */
 export const REPORT_DAILY_LIMIT = 100;
 
+/**
+ * 신고 폼을 여는 시각 — 신고인 정보 처리를 적은 개인정보처리방침 개정판(12월 22일 공고)이 시행되는 날이다.
+ * 방침에 적히기 전에는 폼으로 개인정보를 받지 않고, 안내한 전자우편으로 받는다.
+ * 방침 시행일이 바뀌면 함께 바꾼다(lib/legal/texts.ts `PRIVACY_EFFECTIVE`).
+ */
+export const REPORT_FORM_OPENS_AT = '2026-12-29T00:00:00+09:00';
+export const REPORT_FORM_OPENS_LABEL = '2026년 12월 29일';
+
+export function reportFormOpen(now: number = Date.now()): boolean {
+  return now >= Date.parse(REPORT_FORM_OPENS_AT);
+}
+
 export interface CopyrightReport {
   name: string;
   email: string;

@@ -38,6 +38,9 @@ function rpcReturns(map: Record<string, { data: unknown; error: unknown }>) {
 }
 
 beforeEach(() => {
+  // 신고 폼은 개인정보처리방침 개정판 시행일(12월 29일)부터 연다
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-29T09:00:00+09:00'));
   fetchMock.mockReset().mockResolvedValue(new Response('{"id":"x"}', { status: 200 }));
   vi.stubGlobal('fetch', fetchMock);
   vi.stubEnv('RESEND_API_KEY', 'test-key');
@@ -53,6 +56,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -63,6 +67,14 @@ describe('POST /api/copyright-reports', () => {
     expect(response.status).toBe(403);
     expect(rpc).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('개인정보처리방침 시행일 전에는 받지 않고 전자우편으로 안내한다', async () => {
+    vi.setSystemTime(new Date('2026-12-28T23:59:00+09:00'));
+    const response = await POST(post(valid()));
+    expect(response.status).toBe(503);
+    expect((await response.json()).error).toContain('전자우편');
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it('출처 머리글이 없어도 403이다', async () => {
