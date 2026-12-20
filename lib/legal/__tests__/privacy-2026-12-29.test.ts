@@ -47,8 +47,11 @@ describe('처리방침 개정(2026-12-22 공고, 12월 29일 시행) — 저작�
     expect(article(PRIVACY_POLICY, 4)).toContain('신고서 사본(신고인의 이름·연락처와 신고 내용)');
   });
 
-  it('제5조: 신고 내용을 Resend로 운영자 메일함에 전달한다', () => {
-    expect(article(PRIVACY_POLICY, 5)).toContain('저작권 침해 신고 폼으로 받은 신고 내용');
+  it('제5조: 신고 내용은 Supabase 데이터베이스에 두고, 메일(Resend)로는 보내지 않는다', () => {
+    const art5 = article(PRIVACY_POLICY, 5);
+    expect(art5).toContain('이용자 정보 전부와 저작권 침해 신고 내용(제1조 제8호)');
+    expect(art5).not.toContain('신고 내용(제1조 제8호)도');
+    expect(article(PRIVACY_POLICY, 3)).toContain('알림 메일에는 건수만 적고');
   });
 
   it('약관과 같은 날 공고하고, 공고 7일 뒤 시행한다(방침 제11조)', () => {
