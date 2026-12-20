@@ -1,0 +1,107 @@
+-- 저작권 침해 신고(/copyright 폼)를 DB에 보관한다. 폼은 로그인 없이 받으므로, 신고 내용을 메일로 보내지 않고
+-- 여기에 쌓은 뒤 운영자에게는 "새 신고 n건" 알림만 하루 한 통까지 보낸다(내용·신고인 정보는 메일에 넣지 않는다).
+-- 서버(service_role)만 읽고 쓴다. 운영자는 Supabase 대시보드에서 보고, 처리가 끝나면 handled_at을 채운다.
+-- 처리가 끝난 날부터 1년이 지난 신고는 다음 접수나 알림 때 지운다(개인정보처리방침 제3조 제8항).
+-- 새 객체만 더하므로 옛 코드가 돌아가는 동안 먼저 적용해도 안전하다.
+begin;
+
+create table public.copyright_reports (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  name text not null check (char_length(name) between 1 and 60),
+  email text not null check (char_length(email) between 3 and 254),
+  phone text check (char_length(phone) <= 30),
+  work_title text not null check (char_length(work_title) between 1 and 200),
+  work_author text check (char_length(work_author) <= 100),
+  location text not null check (char_length(location) between 1 and 500),
+  evidence text not null check (char_length(evidence) between 1 and 2000),
+  details text check (char_length(details) <= 2000),
+  -- 운영자가 처리를 마친 때. 이 날부터 1년 뒤 지운다.
+  handled_at timestamptz,
+  memo text
+);
+create index copyright_reports_created_at_idx on public.copyright_reports (created_at);
+alter table public.copyright_reports enable row level security;
+revoke all on public.copyright_reports from public, anon, authenticated;
+grant all on public.copyright_reports to service_role;
+
+-- 알림 메일을 보낸 날(KST). 하루 한 통을 넘지 않게 하고, 다음 알림이 셀 "새 신고"의 기준 시각이 된다.
+create table public.copyright_report_notices (
+  day date primary key,
+  sent_at timestamptz not null default now(),
+  report_count int not null check (report_count > 0)
+);
+alter table public.copyright_report_notices enable row level security;
+revoke all on public.copyright_report_notices from public, anon, authenticated;
+grant all on public.copyright_report_notices to service_role;
+
+-- 신고 한 건을 받는다. 오늘(KST) 받은 신고가 p_daily_limit 건이면 받지 않고 'full'을 돌려준다(폼을 막는 자동 요청이
+-- DB를 채우지 못하게). 동시 요청은 잠금으로 줄을 세운다. 받으면 'ok'.
+create function public.submit_copyright_report(
+  p_name text, p_email text, p_phone text, p_work_title text, p_work_author text,
+  p_location text, p_evidence text, p_details text, p_daily_limit int
+)
+returns text
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_today_start timestamptz := date_trunc('day', now() at time zone 'Asia/Seoul') at time zone 'Asia/Seoul';
+begin
+  if p_daily_limit is null or p_daily_limit < 1 then raise exception 'daily limit must be positive'; end if;
+  perform pg_advisory_xact_lock(hashtext('public.copyright_reports'));
+
+  delete from public.copyright_reports where handled_at < now() - interval '1 year';
+
+  if (select count(*) from public.copyright_reports where created_at >= v_today_start) >= p_daily_limit then
+    return 'full';
+  end if;
+
+  insert into public.copyright_reports
+    (name, email, phone, work_title, work_author, location, evidence, details)
+  values
+    (p_name, p_email, p_phone, p_work_title, p_work_author, p_location, p_evidence, p_details);
+  return 'ok';
+end;
+$$;
+revoke all on function public.submit_copyright_report(text, text, text, text, text, text, text, text, int)
+  from public, anon, authenticated;
+grant execute on function public.submit_copyright_report(text, text, text, text, text, text, text, text, int)
+  to service_role;
+
+-- 오늘(KST) 알림을 아직 보내지 않았고, 지난 알림 뒤로 들어온 신고가 있으면 오늘 알림을 차지하고 그 건수를 돌려준다.
+-- 보낼 것이 없거나 오늘 이미 보냈으면 0. 메일을 보내지 못하면 release_copyright_notice로 되돌린다.
+create function public.claim_copyright_notice()
+returns int
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_day date := (now() at time zone 'Asia/Seoul')::date;
+  v_since timestamptz;
+  v_count int;
+begin
+  perform pg_advisory_xact_lock(hashtext('public.copyright_report_notices'));
+  if exists (select 1 from public.copyright_report_notices where day = v_day) then return 0; end if;
+
+  delete from public.copyright_reports where handled_at < now() - interval '1 year';
+  delete from public.copyright_report_notices where day < v_day - 30;
+
+  select max(sent_at) into v_since from public.copyright_report_notices;
+  select count(*) into v_count from public.copyright_reports
+    where v_since is null or created_at > v_since;
+  if v_count = 0 then return 0; end if;
+
+  insert into public.copyright_report_notices (day, report_count) values (v_day, v_count);
+  return v_count;
+end;
+$$;
+revoke all on function public.claim_copyright_notice() from public, anon, authenticated;
+grant execute on function public.claim_copyright_notice() to service_role;
+
+-- 오늘 차지한 알림을 되돌린다 — 메일을 보내지 못했을 때 다음 접수나 정기 작업이 다시 보내게 한다.
+create function public.release_copyright_notice()
+returns void
+language sql security definer set search_path = '' as $$
+  delete from public.copyright_report_notices where day = (now() at time zone 'Asia/Seoul')::date;
+$$;
+revoke all on function public.release_copyright_notice() from public, anon, authenticated;
+grant execute on function public.release_copyright_notice() to service_role;
+
+commit;

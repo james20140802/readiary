@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseCopyrightReport, REPORT_MIN_FILL_MS, reportEmail } from '@/lib/legal/copyrightReport';
+import { noticeEmail, parseCopyrightReport, REPORT_MIN_FILL_MS } from '@/lib/legal/copyrightReport';
 
-const NOW = Date.parse('2026-12-20T12:00:00+09:00');
 const base = {
   name: '권리자',
   email: 'owner@example.com',
@@ -43,16 +42,13 @@ describe('parseCopyrightReport', () => {
   });
 });
 
-describe('reportEmail', () => {
-  it('제목에 줄바꿈이 들어가지 않고 처리 기한을 적는다', () => {
-    const parsed = parseCopyrightReport(base);
-    if (!parsed.ok) throw new Error('unexpected');
-    const { subject, text } = reportEmail(
-      { ...parsed.report, workTitle: '책\r\n제목' },
-      new Date(NOW)
-    );
-    expect(subject).not.toMatch(/[\r\n]/);
+describe('noticeEmail', () => {
+  it('건수와 처리 순서만 적고 신고 내용은 넣지 않는다', () => {
+    const { subject, text } = noticeEmail(3);
+    expect(subject).toBe('[Readiary] 새 저작권 침해 신고 3건');
+    expect(text).toContain('copyright_reports');
     expect(text).toContain('3일 안에');
     expect(text).toContain('7일 뒤 14일 안에');
+    expect(text).not.toContain('owner@example.com');
   });
 });

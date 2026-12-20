@@ -21,7 +21,7 @@ const MESSAGES: Partial<Record<ReportField, string>> = {
 type Status = 'idle' | 'sending' | 'sent';
 
 /**
- * 저작권 침해 신고 폼 — /copyright 안내 아래에 놓는다. 로그인 없이 쓰고, 보낸 내용은 운영자 메일함으로만 간다.
+ * 저작권 침해 신고 폼 — /copyright 안내 아래에 놓는다. 로그인 없이 쓰고, 보낸 내용은 운영자만 보는 DB에 보관한다.
  * `website` 칸은 사람에게 보이지 않는 빈칸이다(자동 제출 거르기).
  */
 export default function CopyrightReportForm() {
@@ -163,9 +163,10 @@ export default function CopyrightReportForm() {
         </label>
       </div>
       <p className="text-caption text-ink-sub">
-        신고를 처리하려고 이름, 전자우편, 전화번호(적은 경우)를 받아 운영자 메일함에만 보관하고,
-        처리가 끝난 날부터 1년 뒤 지웁니다(저작권법 제103조의 절차를 지키기 위한 처리). 적은 내용은
-        기록을 올린 회원에게 중단 사실을 알릴 때 요청서 사본으로 함께 전달됩니다.
+        신고를 처리하려고 이름, 전자우편, 전화번호(적은 경우)와 신고 내용을 받아 운영자만 볼 수 있는
+        Readiary 데이터베이스에 보관하고, 처리가 끝난 날부터 1년 뒤 지웁니다(저작권법 제103조의
+        절차를 지키기 위한 처리). 적은 내용은 기록을 올린 회원에게 중단 사실을 알릴 때 요청서
+        사본으로 함께 전달됩니다.
       </p>
       <label className="flex min-h-11 items-start gap-2 text-caption text-ink">
         <input

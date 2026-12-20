@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { accountAdmin } from '@/lib/account/admin';
 import { processAnalyticsDeletionQueue } from '@/lib/analytics/deletion';
+import { sendCopyrightNotice } from '@/lib/legal/copyrightNotice';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -120,13 +121,28 @@ export async function GET(request: Request) {
     analyticsFailed = 1;
   }
 
+  // 지난 알림 뒤로 들어온 저작권 신고가 있으면 운영자에게 알린다(하루 한 통). 계정 삭제 결과와 따로 센다.
+  let copyrightNotice: string;
+  try {
+    copyrightNotice = await sendCopyrightNotice(db);
+  } catch {
+    copyrightNotice = 'failed';
+  }
+
   // 정리는 삭제 결과와 무관하게 실행한다.
   const { data: prunedCount, error: pruneError } = await db.rpc('prune_account_purges');
   if (pruneError) failed += 1;
   const pruned = typeof prunedCount === 'number' ? prunedCount : 0;
 
   return reply(
-    { purged, failed, pruned, deferred, analytics_failed: analyticsFailed },
+    {
+      purged,
+      failed,
+      pruned,
+      deferred,
+      analytics_failed: analyticsFailed,
+      copyright_notice: copyrightNotice,
+    },
     failed > 0 ? 500 : 200
   );
 }
