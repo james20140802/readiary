@@ -34,8 +34,12 @@ export async function sendCopyrightNotice(
 
   const { data, error } = await db.rpc('claim_copyright_notice');
   if (error) return 'failed';
-  const count = typeof data === 'number' ? data : 0;
-  if (count <= 0) return 'none';
+  const claim = (Array.isArray(data) ? data[0] : data) as
+    | { notice_day: string; report_count: number }
+    | null
+    | undefined;
+  const count = claim?.report_count ?? 0;
+  if (!claim || count <= 0) return 'none';
 
   const { subject, text } = noticeEmail(count);
   try {
@@ -48,7 +52,8 @@ export async function sendCopyrightNotice(
     if (!response.ok) throw new Error('send failed');
     return 'sent';
   } catch {
-    await db.rpc('release_copyright_notice');
+    // 자정을 넘겨도 차지한 그날의 알림만 되돌린다
+    await db.rpc('release_copyright_notice', { p_day: claim.notice_day });
     return 'failed';
   }
 }

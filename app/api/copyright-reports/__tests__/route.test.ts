@@ -47,7 +47,7 @@ beforeEach(() => {
   rpc.mockReset();
   rpcReturns({
     submit_copyright_report: { data: 'ok', error: null },
-    claim_copyright_notice: { data: 2, error: null },
+    claim_copyright_notice: { data: [{ notice_day: '2026-12-20', report_count: 2 }], error: null },
   });
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
@@ -109,7 +109,7 @@ describe('POST /api/copyright-reports', () => {
   it('오늘 이미 알렸으면 메일을 보내지 않는다', async () => {
     rpcReturns({
       submit_copyright_report: { data: 'ok', error: null },
-      claim_copyright_notice: { data: 0, error: null },
+      claim_copyright_notice: { data: [], error: null },
     });
     expect((await POST(post(valid()))).status).toBe(200);
     expect(fetchMock).not.toHaveBeenCalled();
@@ -119,7 +119,7 @@ describe('POST /api/copyright-reports', () => {
     fetchMock.mockResolvedValue(new Response('{}', { status: 429 }));
     const response = await POST(post(valid()));
     expect(response.status).toBe(200);
-    expect(rpc).toHaveBeenCalledWith('release_copyright_notice');
+    expect(rpc).toHaveBeenCalledWith('release_copyright_notice', { p_day: '2026-12-20' });
     const logged = vi.mocked(console.error).mock.calls.flat().join(' ');
     expect(logged).not.toContain('owner@example.com');
   });
