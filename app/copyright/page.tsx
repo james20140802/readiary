@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { pageMetadata } from '@/lib/site';
+import CopyrightReportForm from '@/components/legal/CopyrightReportForm';
 import LegalDocument from '@/components/legal/LegalDocument';
 import { COPYRIGHT_NOTICE_POSTED, copyrightNotice } from '@/lib/legal/copyright';
 
@@ -21,6 +22,17 @@ export default function CopyrightPage() {
       effective={`${COPYRIGHT_NOTICE_POSTED}부터 게시`}
       body={copyrightNotice()}
       sibling={{ href: '/terms', label: '서비스 이용 약관' }}
-    />
+    >
+      <section aria-labelledby="copyright-report" className="mt-12 border-t border-hairline pt-8">
+        <h2 id="copyright-report" className="mb-2 font-sans text-section-title text-ink">
+          여기서 바로 신고하기
+        </h2>
+        <p className="mb-6 font-sans text-body text-ink-sub">
+          아래 폼으로 보내면 수령인의 전자우편으로 바로 전달돼요. 전자우편이나 우편으로 보내셔도
+          같은 절차로 처리해요.
+        </p>
+        <CopyrightReportForm />
+      </section>
+    </LegalDocument>
   );
 }
