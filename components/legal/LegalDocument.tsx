@@ -1,3 +1,4 @@
+import type React from 'react';
 import Link from 'next/link';
 import { splitLegalBlocks } from '@/lib/legal/blocks';
 import PublicHeader from '@/components/tools/PublicHeader';
@@ -20,6 +21,8 @@ interface LegalDocumentProps {
   };
   /** 지난 판을 보여 줄 때 — 지금 판으로 돌아가는 길 */
   archived?: { currentHref: string; currentLabel: string };
+  /** 조문 아래, 다른 문서로 가는 길 위에 놓는 것(신고 폼 등) */
+  children?: React.ReactNode;
 }
 
 const LINK =
@@ -38,6 +41,7 @@ export default function LegalDocument({
   sibling,
   revision,
   archived,
+  children,
 }: LegalDocumentProps) {
   const blocks = splitLegalBlocks(body);
   return (
@@ -101,6 +105,8 @@ export default function LegalDocument({
             </section>
           ))}
         </div>
+
+        {children}
 
         <nav
           aria-label="다른 문서"
