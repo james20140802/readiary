@@ -10,6 +10,7 @@ import {
   TERMS_NOTICE_ANNOUNCED,
 } from '@/lib/legal/texts';
 import { PRIVACY_2026_12_22 } from '@/lib/legal/archive';
+import { REPORT_FORM_OPENS_AT, REPORT_FORM_OPENS_LABEL } from '@/lib/legal/copyrightReport';
 import { privacyRevisionVisible } from '@/lib/legal/revision';
 
 const DAY = 86_400_000;
@@ -79,5 +80,10 @@ describe('처리방침 개정(2026-12-22 공고, 12월 29일 시행) — 저작�
     expect(PRIVACY_NOTICE_REVISION.changes.join(' ')).toContain(ANALYTICS_PRIVACY_EFFECTIVE);
     expect(privacyRevisionVisible(Date.parse('2027-01-14T23:59:00+09:00'))).toBe(true);
     expect(privacyRevisionVisible(Date.parse('2027-01-15T00:00:00+09:00'))).toBe(false);
+  });
+
+  it('신고 폼은 이 개정판이 시행되는 날 0시(KST)에 연다', () => {
+    expect(REPORT_FORM_OPENS_LABEL).toBe(PRIVACY_EFFECTIVE);
+    expect(Date.parse(REPORT_FORM_OPENS_AT)).toBe(kstMidnight(PRIVACY_EFFECTIVE));
   });
 });
