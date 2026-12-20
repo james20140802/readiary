@@ -145,3 +145,42 @@ describe('ExportExcerptsButton 문장 수 제한', () => {
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
   });
 });
+
+describe('ExportExcerptsButton 제한과 표지', () => {
+  const quotes = Array.from({ length: 6 }, (_, i) => ({
+    id: `q${i + 1}`,
+    date: '2026-08-08',
+    quote: `문장 ${i + 1}`,
+  }));
+
+  it('고르지 않은 문장은 표지에도 싣지 않는다', async () => {
+    render(
+      h(ExportExcerptsButton, {
+        bookTitle: '책',
+        author: null,
+        quotes,
+        entryDates: [],
+        coverQuote: '문장 6',
+      })
+    );
+    fireEvent.click(screen.getByRole('button', { name: '이미지로 내보내기' }));
+    fireEvent.click(screen.getByRole('button', { name: /카드로 나누어/ }));
+    await screen.findAllByRole('img', { name: /발췌집 이미지/ });
+    expect(document.body.textContent).not.toContain('문장 6');
+  });
+
+  it('고른 문장으로 달의 표지 책별 수를 다시 센다', () => {
+    const booksFor = vi.fn(() => [{ title: '가', count: 5 }]);
+    render(
+      h(ExportExcerptsButton, {
+        bookTitle: '12월',
+        author: null,
+        quotes: quotes.map((q) => ({ ...q, bookTitle: '가', bookKey: 'a' })),
+        entryDates: [],
+        monthly: { label: '12월', books: [{ title: '가', count: 6 }], booksFor },
+      })
+    );
+    fireEvent.click(screen.getByRole('button', { name: '이미지로 내보내기' }));
+    expect(booksFor).toHaveBeenCalledWith(['q1', 'q2', 'q3', 'q4', 'q5']);
+  });
+});

@@ -39,6 +39,17 @@ describe('책마다 세는 제한', () => {
     expect(canAddToExport(quotes, selected, 'b1', 2, 'x')).toBe(true);
   });
 
+  it('제목이 같아도 책이 다르면(bookKey) 따로 센다', () => {
+    const same = [
+      { id: '1', bookTitle: '같은 제목', bookKey: 'x' },
+      { id: '2', bookTitle: '같은 제목', bookKey: 'x' },
+      { id: '3', bookTitle: '같은 제목', bookKey: 'y' },
+      { id: '4', bookTitle: '같은 제목', bookKey: 'y' },
+    ];
+    expect(exceedsExportLimit(same, 2, '달')).toBe(false);
+    expect(initialExportSelection(same, 1, '달')).toEqual(['1', '3']);
+  });
+
   it('책 이름이 없으면 발췌집의 책 하나로 센다', () => {
     expect(exceedsExportLimit([q('1'), q('2'), q('3')], 2, '책')).toBe(true);
   });

@@ -22,9 +22,12 @@ export interface LimitQuote {
   id: string;
   /** 달의 발췌집처럼 여러 책을 묶을 때의 책 이름. 없으면 발췌집의 책 하나로 본다 */
   bookTitle?: string;
+  /** 책을 가르는 값(책 id). 제목이 같은 다른 책을 따로 세려고 쓴다. 없으면 책 이름으로 가른다 */
+  bookKey?: string;
 }
 
-const bookOf = (quote: LimitQuote, fallback: string) => quote.bookTitle ?? fallback;
+const bookOf = (quote: LimitQuote, fallback: string) =>
+  quote.bookKey ?? quote.bookTitle ?? fallback;
 
 /** 한 책이라도 제한을 넘는가 — 넘지 않으면 고를 필요 없이 전부 내보낸다 */
 export function exceedsExportLimit(

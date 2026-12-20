@@ -6,11 +6,16 @@ export interface ExcerptBookletProps {
   bookTitle: string;
   author: string | null;
   /** bookTitle: 여러 책을 묶을 때(달의 발췌집) 문장마다 붙는 책 이름 */
-  quotes: { id: string; date: string; quote: string; bookTitle?: string }[];
+  quotes: { id: string; date: string; quote: string; bookTitle?: string; bookKey?: string }[];
   /** 읽기 기간 계산용 — 인용 없는 기록의 날짜도 포함한 전체 */
   entryDates: string[];
   /** 있으면 달의 발췌집으로 조판한다 — 표지에 달과 책, 판권에 달. 없으면 책별 발췌집 그대로 */
-  monthly?: { label: string; books: { title: string; count: number }[] };
+  monthly?: {
+    label: string;
+    books: { title: string; count: number }[];
+    /** 내보낼 문장을 골랐을 때 그 문장들로 표지의 책별 문장 수를 다시 센다 */
+    booksFor?: (quoteIds: string[]) => { title: string; count: number }[];
+  };
   /** 이 책의 문장 — 책별 발췌집 표지에 지은이와 읽은 기간 사이로 놓는다. 달의 발췌집(monthly)에서는 그리지 않는다 */
   coverQuote?: string | null;
 }

@@ -35,10 +35,21 @@ export default function MonthlyExcerptExport({
         date: item.date,
         quote: item.quote,
         bookTitle: item.book.title,
+        bookKey: item.book.id,
       }))}
       // 달이 표제에 있으므로 읽은 기간은 찍지 않는다
       entryDates={[]}
-      monthly={{ label, books: bookTallyForDisplay(items, COVER_BOOKS) }}
+      monthly={{
+        label,
+        books: bookTallyForDisplay(items, COVER_BOOKS),
+        booksFor: (ids) => {
+          const keep = new Set(ids);
+          return bookTallyForDisplay(
+            items.filter((item) => keep.has(item.entryId)),
+            COVER_BOOKS
+          );
+        },
+      }}
       notice={items.some((item) => item.isPrivate) ? '비공개 문장이 포함돼요' : undefined}
       open={open}
       onOpenChange={onOpenChange}
