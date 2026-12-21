@@ -77,9 +77,9 @@ jobs:
           out="$RUNNER_TEMP/db-backup-out"
           mkdir -p "$work" "$out"
           stamp="$(TZ=Asia/Seoul date +%Y%m%d-%H%M)"
-          supabase db dump --remote "$DB_URL" -f "$work/roles.sql" --role-only > /dev/null
-          supabase db dump --remote "$DB_URL" -f "$work/schema.sql" > /dev/null
-          supabase db dump --remote "$DB_URL" -f "$work/data.sql" --use-copy --data-only \
+          supabase db dump --remote="$DB_URL" -f "$work/roles.sql" --role-only > /dev/null
+          supabase db dump --remote="$DB_URL" -f "$work/schema.sql" > /dev/null
+          supabase db dump --remote="$DB_URL" -f "$work/data.sql" --use-copy --data-only \
             -x "storage.buckets_vectors" -x "storage.vector_indexes" > /dev/null
           for f in roles schema data; do
             test -s "$work/$f.sql" || { echo "::error::$f.sql이 비어 있습니다"; exit 1; }
