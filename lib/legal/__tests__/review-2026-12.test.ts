@@ -1,18 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   PRIVACY_POLICY,
-  TERMS_EFFECTIVE,
   TERMS_OF_SERVICE,
-  TERMS_REVISION,
-  VERCEL_ANALYTICS_EFFECTIVE_AT,
   VERCEL_ANALYTICS_PRIVACY_EFFECTIVE,
   ANALYTICS_PRIVACY_ANNOUNCED,
 } from '@/lib/legal/texts';
-import { TERMS_2026_12_13 } from '@/lib/legal/archive';
-import { termsRevisionVisible } from '@/lib/legal/revision';
-
-const DAY = 86_400_000;
-
+import { TERMS_2026_12_13, TERMS_2026_12_22 } from '@/lib/legal/archive';
 function privacyArticle(n: number): string {
   return PRIVACY_POLICY.split(`제${n}조 (`)[1].split(`제${n + 1}조 (`)[0];
 }
@@ -85,24 +78,15 @@ describe('약관 개정(2026-12-15 공고, 12월 22일 시행)', () => {
     expect(termsArticle(6)).toContain('문장 토론');
   });
 
-  it('공고 7일 뒤(방문 통계와 같은 날) 시행하고 부칙이 공고일을 밝힌다', () => {
-    expect(TERMS_EFFECTIVE).toBe(VERCEL_ANALYTICS_PRIVACY_EFFECTIVE);
-    expect(TERMS_OF_SERVICE).toContain(`${TERMS_EFFECTIVE}부터 적용됩니다`);
-    expect(TERMS_OF_SERVICE).toContain(`이번 개정 공고 ${ANALYTICS_PRIVACY_ANNOUNCED}`);
+  it('공고 7일 뒤(방문 통계와 같은 날) 시행했고 부칙이 공고일을 밝힌다 — 지금은 지난 판으로 보존', () => {
+    expect(TERMS_2026_12_22).toContain(`${VERCEL_ANALYTICS_PRIVACY_EFFECTIVE}부터 적용됩니다`);
+    expect(TERMS_2026_12_22).toContain(`이번 개정 공고 ${ANALYTICS_PRIVACY_ANNOUNCED}`);
+    expect(TERMS_2026_12_22).not.toContain('${');
   });
 
   it('지난 약관(12월 13일 시행)을 그때 글자 그대로 보존한다', () => {
     expect(TERMS_2026_12_13).toContain('2026년 12월 13일부터 적용됩니다');
     expect(TERMS_2026_12_13).toContain('기록 한 장을 링크로 공유하는 기능');
     expect(TERMS_2026_12_13).not.toContain('${');
-  });
-
-  it('/terms 개정 안내는 시행일 하루가 끝날 때까지만 보인다', () => {
-    expect(TERMS_REVISION.effective).toBe(TERMS_EFFECTIVE);
-    expect(Date.parse(TERMS_REVISION.noticeUntil)).toBe(
-      Date.parse(VERCEL_ANALYTICS_EFFECTIVE_AT) + DAY
-    );
-    expect(termsRevisionVisible(Date.parse('2026-12-22T23:59:00+09:00'))).toBe(true);
-    expect(termsRevisionVisible(Date.parse('2026-12-23T00:00:00+09:00'))).toBe(false);
   });
 });

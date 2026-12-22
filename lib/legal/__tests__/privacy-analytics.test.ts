@@ -9,7 +9,7 @@ import {
   VERCEL_ANALYTICS_EFFECTIVE_AT,
   VERCEL_ANALYTICS_PRIVACY_EFFECTIVE,
 } from '@/lib/legal/texts';
-import { PRIVACY_2026_12_13 } from '@/lib/legal/archive';
+import { PRIVACY_2026_12_13, PRIVACY_2026_12_22 } from '@/lib/legal/archive';
 
 const DAY = 86_400_000;
 
@@ -69,12 +69,16 @@ describe('이용 분석 개정(2026-12-15 공고)', () => {
     expect(ANALYTICS_EFFECTIVE_AT).toMatch(/T00:00:00\+09:00$/);
   });
 
-  it('부칙이 두 시행일을 모두 밝힌다', () => {
-    expect(PRIVACY_EFFECTIVE).toBe(VERCEL_ANALYTICS_PRIVACY_EFFECTIVE);
-    expect(PRIVACY_POLICY).toContain(
+  it('부칙이 두 시행일을 모두 밝힌다(12월 22일 시행판은 지난 판으로 남는다)', () => {
+    expect(PRIVACY_2026_12_22).toContain(
       `${ANALYTICS_PRIVACY_ANNOUNCED} 공고하며 ${VERCEL_ANALYTICS_PRIVACY_EFFECTIVE}부터 시행`
     );
-    expect(PRIVACY_POLICY).toContain(`${ANALYTICS_PRIVACY_EFFECTIVE}부터 시행`);
+    expect(PRIVACY_2026_12_22).toContain(`${ANALYTICS_PRIVACY_EFFECTIVE}부터 시행`);
+    // 그 뒤 개정판도 PostHog 부분의 공고일과 시행일을 그대로 이어 적는다
+    expect(PRIVACY_EFFECTIVE).not.toBe(VERCEL_ANALYTICS_PRIVACY_EFFECTIVE);
+    expect(PRIVACY_POLICY).toContain(
+      `${ANALYTICS_PRIVACY_ANNOUNCED} 공고하였으며 ${ANALYTICS_PRIVACY_EFFECTIVE}부터 시행`
+    );
   });
 
   it('개정 안내는 처리방침만의 것이고 PostHog 시행일 하루가 끝날 때까지 보인다', () => {
