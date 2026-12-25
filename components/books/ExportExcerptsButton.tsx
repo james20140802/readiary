@@ -14,7 +14,6 @@ import ExcerptBooklet, {
   MonthlyBooks,
   koreanCount,
 } from './ExcerptBooklet';
-import { SITE_DOMAIN } from '@/lib/site';
 import { exceedsCanvasLimits, pixelRatioFor } from '@/lib/share/canvas-limits';
 import { LIGHT_PALETTE } from '@/lib/share/palette';
 import { formatReadingPeriod } from '@/lib/dates';
@@ -96,9 +95,6 @@ function QuoteCard({
           </p>
           <p className="mt-2 whitespace-nowrap font-sans text-seal uppercase text-ink-faint">
             READIARY
-          </p>
-          <p className="mt-0.5 whitespace-nowrap font-sans text-[11px] leading-4 tracking-[0.02em] text-ink-faint">
-            {SITE_DOMAIN}
           </p>
         </div>
       </div>
@@ -581,9 +577,6 @@ export default function ExportExcerptsButton({
               )}
               <p className="mt-10 whitespace-nowrap font-sans text-seal uppercase text-ink-faint">
                 READIARY
-              </p>
-              <p className="mt-0.5 whitespace-nowrap font-sans text-[11px] leading-4 tracking-[0.02em] text-ink-faint">
-                {SITE_DOMAIN}
               </p>
             </div>
           </div>

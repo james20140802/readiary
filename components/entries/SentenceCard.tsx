@@ -1,5 +1,4 @@
 import Image from 'next/image';
-import { SITE_DOMAIN } from '@/lib/site';
 
 export interface SentenceCardProps {
   quote: string | null;
@@ -78,12 +77,7 @@ export default function SentenceCard({
             )}
           </div>
         </div>
-        {showWordmark && (
-          <span className="flex shrink-0 flex-col items-end text-ink-faint">
-            <span className="text-seal">READIARY</span>
-            <span className="font-sans text-[11px] leading-4 tracking-[0.02em]">{SITE_DOMAIN}</span>
-          </span>
-        )}
+        {showWordmark && <span className="text-seal text-ink-faint shrink-0">READIARY</span>}
       </figcaption>
     </figure>
   );
