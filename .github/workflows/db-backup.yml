@@ -1,0 +1,101 @@
+name: DB Backup
+
+# 운영 데이터베이스를 하루 한 번 내려받아 운영자만 가진 키로 암호화하고 7일 보관한다.
+# 처리방침 제5조 제9호와 제3조 제1항이 이 동작을 적고 있다. 보관 기간이나 저장 위치를 바꾸면 방침부터 고친다.
+# 저장소가 공개라 Actions 로그와 아티팩트를 누구나 볼 수 있다. 암호화 전 파일은 아티팩트로 올리지 않고,
+# 데이터 내용을 로그에 찍지 않는다. 설정과 복구 방법은 docs/operations/db-backup.md에 있다.
+on:
+  schedule:
+    # 매일 03:30 KST
+    - cron: '30 18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+env:
+  # lib/legal/texts.ts의 DB_BACKUP_START_AT과 같아야 한다(테스트가 확인). 처리방침 시행 전에는 백업하지 않는다.
+  BACKUP_START_AT: '2026-12-29T00:00:00+09:00'
+
+jobs:
+  backup:
+    name: Back up production database
+    if: github.repository == 'james20140802/readiary'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check start date and settings
+        id: gate
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+        run: |
+          if [ "$(date -u +%s)" -lt "$(date -u -d "$BACKUP_START_AT" +%s)" ]; then
+            echo "처리방침 시행($BACKUP_START_AT) 전이라 백업하지 않습니다."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          missing=""
+          [ -n "$DB_URL" ] || missing="$missing SUPABASE_DB_URL(secret)"
+          [ -n "$RECIPIENT" ] || missing="$missing BACKUP_AGE_RECIPIENT(variable)"
+          if [ -n "$missing" ]; then
+            echo "::error::백업 설정이 비어 있습니다:$missing — docs/operations/db-backup.md를 보세요."
+            exit 1
+          fi
+          case "$RECIPIENT" in
+            age1*) ;;
+            *) echo "::error::BACKUP_AGE_RECIPIENT는 age1로 시작하는 공개 키여야 합니다."; exit 1 ;;
+          esac
+          echo "run=true" >> "$GITHUB_OUTPUT"
+
+      - name: Install age
+        if: steps.gate.outputs.run == 'true'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq age
+
+      - name: Setup Supabase CLI
+        if: steps.gate.outputs.run == 'true'
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      # Supabase 안내(백업과 복원)의 세 파일: 역할, 스키마, 데이터. 데이터에는 auth 사용자와 storage 메타데이터도 들어간다.
+      # 프로필 이미지 파일 자체는 들어가지 않는다.
+      - name: Dump and encrypt
+        if: steps.gate.outputs.run == 'true'
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$RUNNER_TEMP/db-backup"
+          out="$RUNNER_TEMP/db-backup-out"
+          mkdir -p "$work" "$out"
+          stamp="$(TZ=Asia/Seoul date +%Y%m%d-%H%M)"
+          supabase db dump --remote="$DB_URL" -f "$work/roles.sql" --role-only > /dev/null
+          supabase db dump --remote="$DB_URL" -f "$work/schema.sql" > /dev/null
+          supabase db dump --remote="$DB_URL" -f "$work/data.sql" --use-copy --data-only \
+            -x "storage.buckets_vectors" -x "storage.vector_indexes" > /dev/null
+          for f in roles schema data; do
+            test -s "$work/$f.sql" || { echo "::error::$f.sql이 비어 있습니다"; exit 1; }
+          done
+          tar -C "$work" -czf - roles.sql schema.sql data.sql \
+            | age -r "$RECIPIENT" -o "$out/readiary-db-$stamp.tar.gz.age"
+          shred -u "$work"/*.sql
+          echo "STAMP=$stamp" >> "$GITHUB_ENV"
+          ls -l "$out"
+
+      - name: Keep encrypted backup for 7 days
+        if: steps.gate.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: readiary-db-${{ env.STAMP }}
+          path: ${{ runner.temp }}/db-backup-out/*.age
+          retention-days: 7
+          if-no-files-found: error
+          compression-level: 0
