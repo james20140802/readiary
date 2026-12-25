@@ -108,7 +108,6 @@ export default function Landing() {
             </p>
             <div className={s.notes}>
               <span>문장이나 생각 하나</span>
-              <span>쪽수는 선택</span>
             </div>
           </div>
           <LandingWritingPad />
