@@ -1,3 +1,4 @@
+import { invalidBody, readJsonObject } from '@/lib/api/body';
 import { unauthorized } from '@/lib/api/auth';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { hasEntryContent, isFutureKSTDate } from '@/lib/entries/validation';
@@ -20,7 +21,8 @@ export async function POST(req: Request) {
       return unauthorized();
     }
 
-    const body = await req.json();
+    const body = await readJsonObject(req);
+    if (!body) return invalidBody();
     const { user_book_id, quote, note, from_page, to_page, date, is_private, client_entry_id } =
       body;
     if (client_entry_id !== undefined && !isEntryRequestId(client_entry_id)) {

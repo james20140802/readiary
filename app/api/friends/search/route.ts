@@ -1,13 +1,10 @@
+import { invalidBody, readJsonObject } from '@/lib/api/body';
 import { unauthorized } from '@/lib/api/auth';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { type NextRequest, NextResponse } from 'next/server';
 
 export async function POST(req: NextRequest) {
   const supabase = await createSupabaseServerClient();
-  const { nickname, tag } = await req.json();
-  if (!nickname || !tag) {
-    return NextResponse.json({ error: 'Invalid nickname or tag' }, { status: 400 });
-  }
 
   const {
     data: { user },
@@ -15,6 +12,13 @@ export async function POST(req: NextRequest) {
   } = await supabase.auth.getUser();
   if (!user || userError) {
     return unauthorized();
+  }
+
+  const body = await readJsonObject(req);
+  if (!body) return invalidBody();
+  const { nickname, tag } = body;
+  if (!nickname || !tag) {
+    return NextResponse.json({ error: 'Invalid nickname or tag' }, { status: 400 });
   }
 
   // 1. 해당 유저 찾기
