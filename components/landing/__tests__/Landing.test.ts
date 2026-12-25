@@ -33,9 +33,10 @@ describe('랜딩', () => {
     expect(html).not.toContain('필사');
   });
 
-  it('쪽수 안내는 소개 문단 한 번만 한다', () => {
-    // 문단이 "쪽수를 몰라도" 괜찮다고 말하므로 같은 뜻의 칩을 따로 두지 않는다
-    expect(html).toContain('쪽수를 몰라도');
+  it('쓰는 장면 소개에서 쪽수 이야기를 꺼내지 않는다', () => {
+    // 쪽수는 선택 정보라 첫 화면에서 따로 안내하지 않는다 — 문단에도 칩에도 두지 않는다
+    expect(html).toContain('전자책이어도 괜찮아요');
+    expect(html).not.toContain('쪽수를 몰라도');
     expect(html).not.toContain('쪽수는 선택');
   });
 
