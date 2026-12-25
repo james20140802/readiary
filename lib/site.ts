@@ -3,6 +3,8 @@ import type { Metadata } from 'next';
 /** 검색과 미리보기가 기준으로 삼는 주소 — readiary.net과 *.vercel.app 별칭으로 열려도 여기를 가리킨다 */
 export const SITE_URL = 'https://www.readiary.net';
 export const SITE_NAME = 'Readiary';
+/** 공유 이미지에 적는 주소 — 이미지만 받은 사람도 어디서 왔는지 찾아올 수 있게 */
+export const SITE_DOMAIN = 'readiary.net';
 export const SITE_TITLE = 'Readiary | 당신의 독서 일기';
 export const SITE_DESCRIPTION = '하루하루의 독서를 기록하고, 친구들과 공유하세요.';
 

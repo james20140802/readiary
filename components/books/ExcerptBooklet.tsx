@@ -1,4 +1,5 @@
 import Seal from '@/components/ui/Seal';
+import { SITE_DOMAIN } from '@/lib/site';
 import { formatReadingPeriod } from '@/lib/dates';
 import { koreanCount } from '@/lib/monthly-excerpt/korean-count';
 
@@ -91,6 +92,9 @@ export default function ExcerptBooklet({
             )}
             <p className="mt-8 whitespace-nowrap font-sans text-seal uppercase text-ink-faint">
               READIARY
+            </p>
+            <p className="mt-0.5 whitespace-nowrap font-sans text-[11px] leading-4 tracking-[0.02em] text-ink-faint">
+              {SITE_DOMAIN}
             </p>
           </footer>
         </>
