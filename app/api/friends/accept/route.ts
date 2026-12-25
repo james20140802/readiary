@@ -1,3 +1,4 @@
+import { invalidBody, readJsonObject } from '@/lib/api/body';
 import { serverError } from '@/lib/api/errors';
 import { unauthorized } from '@/lib/api/auth';
 // /app/api/friends/accept/route.ts
@@ -8,7 +9,6 @@ import { trackServer } from '@/lib/analytics/server';
 
 export async function POST(req: Request) {
   const supabase = await createSupabaseServerClient();
-  const { friendId } = await req.json();
 
   const {
     data: { user },
@@ -16,6 +16,10 @@ export async function POST(req: Request) {
 
   const myId = user?.id;
   if (!myId) return unauthorized();
+
+  const body = await readJsonObject(req);
+  if (!body) return invalidBody();
+  const { friendId } = body;
 
   const { data, error } = await supabase
     .from('friends')

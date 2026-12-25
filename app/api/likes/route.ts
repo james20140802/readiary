@@ -1,3 +1,4 @@
+import { invalidBody, readJsonObject } from '@/lib/api/body';
 import { serverError } from '@/lib/api/errors';
 import { unauthorized } from '@/lib/api/auth';
 import { trackServer } from '@/lib/analytics/server';
@@ -82,7 +83,6 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const supabase = await createSupabaseServerClient();
-  const { entryId } = await request.json();
 
   // 1. 현재 로그인한 유저 정보 가져오기
   const {
@@ -93,6 +93,10 @@ export async function POST(request: Request) {
   if (authError || !user) {
     return unauthorized();
   }
+
+  const body = await readJsonObject(request);
+  if (!body) return invalidBody();
+  const { entryId } = body;
 
   // 2. 이미 좋아요를 눌렀는지 확인
   const { data: existingLike } = await supabase

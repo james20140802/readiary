@@ -1,5 +1,11 @@
 import { PHOTO_TEXT_COPY_VERSION, PHOTO_TEXT_MAX_BYTES } from '@/lib/photo-quote/config';
-import { photoError, photoReply, photoSession, visionKey } from '@/lib/photo-quote/server';
+import {
+  photoError,
+  photoReply,
+  photoSameOrigin,
+  photoSession,
+  visionKey,
+} from '@/lib/photo-quote/server';
 import { readPhotoText } from '@/lib/photo-quote/vision';
 
 export const runtime = 'nodejs';
@@ -8,10 +14,12 @@ export const maxDuration = 30;
 /**
  * 책 페이지 사진(JPEG 바이트)을 받아 Google Vision으로 글자를 읽고 낱말 좌표만 돌려준다.
  * 사진과 읽은 글은 저장하지도 로그에 남기지도 않는다 — 남기는 것은 사용자 id와 결과 종류뿐이다.
- * 순서: 로그인 → 기능 켜짐 → 형식·크기 → 동의 확인과 하루 횟수(한 번의 RPC) → Vision.
+ * 순서: 같은 출처 → 로그인 → 기능 켜짐 → 형식·크기 → 동의 확인과 하루 횟수(한 번의 RPC) → Vision.
  * 동의하지 않은 사람의 사진은 Google로 가지 않는다.
  */
 export async function POST(request: Request) {
+  // 다른 사이트에서 보낸 요청이 사용자의 하루 횟수를 쓰지 못하게 가장 먼저 막는다 (동의 라우트와 같은 기준).
+  if (!photoSameOrigin(request)) return photoReply({ error: '허용되지 않은 요청입니다.' }, 403);
   const session = await photoSession();
   if (session.response) return session.response;
   const { client, user } = session;
