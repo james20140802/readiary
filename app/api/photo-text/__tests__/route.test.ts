@@ -49,6 +49,21 @@ afterEach(() => {
 });
 
 describe('POST /api/photo-text', () => {
+  it('다른 출처에서 온 요청은 403으로 막고 하루 횟수를 쓰지 않는다', async () => {
+    const rpc = stub();
+    const res = await POST(photo(3, { Origin: 'https://evil.example' }));
+    expect(res.status).toBe(403);
+    expect(rpc).not.toHaveBeenCalled();
+    expect(readPhotoText).not.toHaveBeenCalled();
+  });
+
+  it('같은 출처에서 온 요청은 그대로 읽는다', async () => {
+    const rpc = stub();
+    const res = await POST(photo(3, { Origin: 'https://www.readiary.net' }));
+    expect(res.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith('begin_photo_text_read', expect.anything());
+  });
+
   it('로그인이 없으면 세션 만료로 답하고 아무것도 부르지 않는다', async () => {
     const rpc = stub({ user: null });
     const res = await POST(photo());

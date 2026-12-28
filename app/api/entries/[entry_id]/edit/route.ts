@@ -1,3 +1,4 @@
+import { invalidBody, readJsonObject } from '@/lib/api/body';
 import { serverError } from '@/lib/api/errors';
 import type { Json } from '@/types/supabase';
 import { unauthorized } from '@/lib/api/auth';
@@ -40,7 +41,8 @@ export async function PATCH(
     return NextResponse.json({ error: '권한이 없습니다.' }, { status: 403 });
   }
 
-  const body = await req.json();
+  const body = await readJsonObject(req);
+  if (!body) return invalidBody();
   const norm = (v: unknown) => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null);
 
   const patch: Record<string, unknown> = {};
