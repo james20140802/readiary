@@ -249,7 +249,7 @@ describe('ClosingSheet', () => {
   it('긴 글은 입력 칸 안에서 넘겨 읽는다 — 시트가 아니라 칸에 최대 높이를 둔다', () => {
     mount();
     expect(field().className).toContain('font-serif');
-    expect(field().className).toContain('max-h-[45dvh]');
+    expect(field().className).toContain('max-h-[calc(45*var(--sheet-vh,1dvh))]');
     expect(field().className).toContain('overflow-y-auto');
   });
 
