@@ -19,7 +19,7 @@ concurrency:
 
 env:
   # lib/legal/texts.ts의 DB_BACKUP_START_AT과 같아야 한다(테스트가 확인). 처리방침 시행 전에는 백업하지 않는다.
-  BACKUP_START_AT: '2026-12-29T00:00:00+09:00'
+  BACKUP_START_AT: '2027-01-05T00:00:00+09:00'
 
 jobs:
   backup:

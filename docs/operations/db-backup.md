@@ -1,6 +1,6 @@
 # 데이터베이스 백업
 
-Supabase 무료 요금제에는 자동 백업이 없다. 그래서 GitHub Actions(`.github/workflows/db-backup.yml`)가 매일 03:30(KST) 운영 DB를 내려받아, 운영자만 가진 키로 암호화한 파일을 Actions 아티팩트로 7일 보관한다. 처리방침 제5조 제9호(GitHub, 미국)와 제3조 제1항(만든 날부터 7일 뒤 삭제)이 이 동작을 적고 있다. 2026년 12월 22일 공고, 12월 29일 시행이며, 워크플로는 그 전에는 아무것도 내려받지 않는다.
+Supabase 무료 요금제에는 자동 백업이 없다. 그래서 GitHub Actions(`.github/workflows/db-backup.yml`)가 매일 03:30(KST) 운영 DB를 내려받아, 운영자만 가진 키로 암호화한 파일을 Actions 아티팩트로 7일 보관한다. 처리방침 제5조 제9호(GitHub, 미국)와 제3조 제1항(만든 날부터 7일 뒤 삭제)이 이 동작을 적고 있다. 백업 부분은 2026년 12월 29일 공고, 2027년 1월 5일 시행이며(처리방침 부칙), 워크플로는 그 전에는 아무것도 내려받지 않는다.
 
 ## 무엇이 들어가나
 
@@ -21,7 +21,7 @@ Supabase의 [백업과 복원 안내](https://supabase.com/docs/guides/platform/
 3. GitHub 저장소 Settings → Secrets and variables → Actions에서
    - Variables에 `BACKUP_AGE_RECIPIENT` = 공개 키(`age1...`)
    - Secrets에 `SUPABASE_DB_URL` = Supabase 대시보드 Connect의 Session pooler 연결 문자열(비밀번호 포함). GitHub 실행기는 IPv4라 직접 연결 주소는 쓰지 못한다.
-4. 12월 29일 뒤 Actions → DB Backup → Run workflow로 한 번 돌려 성공과 아티팩트를 확인한다.
+4. 2027년 1월 5일부터 Actions → DB Backup → Run workflow로 한 번 돌려 성공과 아티팩트를 확인한다.
 
 설정이 비어 있으면 워크플로가 실패하고, GitHub가 저장소 소유자에게 실패 메일을 보낸다.
 

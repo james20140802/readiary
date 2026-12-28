@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  DB_BACKUP_PRIVACY_ANNOUNCED,
+  DB_BACKUP_PRIVACY_EFFECTIVE,
   DB_BACKUP_START_AT,
-  PRIVACY_EFFECTIVE,
   PRIVACY_NOTICE_REVISION,
   PRIVACY_POLICY,
 } from '@/lib/legal/texts';
@@ -36,12 +37,23 @@ describe('데이터베이스 백업 — 처리방침과 워크플로가 같은 �
     expect(art3).toContain('회원 식별번호와 삭제 시각만 30일 동안 보관');
   });
 
-  it('개정 안내에 백업 한 줄이 실린다', () => {
-    expect(PRIVACY_NOTICE_REVISION.changes.join(' ')).toContain('제5조 제9호');
+  it('개정 안내에 백업 한 줄이 백업의 공고일·시행일과 함께 실린다', () => {
+    const line = PRIVACY_NOTICE_REVISION.changes.find((c) => c.includes('제5조 제9호'));
+    expect(line).toContain(`${DB_BACKUP_PRIVACY_EFFECTIVE}부터`);
+    expect(line).toContain(`${DB_BACKUP_PRIVACY_ANNOUNCED} 공고`);
   });
 
-  it('백업은 처리방침 시행일 0시(KST)에 시작하고, 워크플로의 시작 시각도 같다', () => {
-    expect(Date.parse(DB_BACKUP_START_AT)).toBe(kstMidnight(PRIVACY_EFFECTIVE));
+  it('백업 부분은 따로 공고하고 7일 뒤 시행하며, 부칙이 두 날짜를 밝힌다(방침 제11조)', () => {
+    expect(
+      kstMidnight(DB_BACKUP_PRIVACY_EFFECTIVE) - kstMidnight(DB_BACKUP_PRIVACY_ANNOUNCED)
+    ).toBe(7 * 86_400_000);
+    expect(PRIVACY_POLICY.split('부칙\n')[1]).toContain(
+      `${DB_BACKUP_PRIVACY_ANNOUNCED} 공고하며 ${DB_BACKUP_PRIVACY_EFFECTIVE}부터 시행합니다. 그 전에는 이 백업을 만들지 않습니다.`
+    );
+  });
+
+  it('백업은 백업 부분의 시행일 0시(KST)에 시작하고, 워크플로의 시작 시각도 같다', () => {
+    expect(Date.parse(DB_BACKUP_START_AT)).toBe(kstMidnight(DB_BACKUP_PRIVACY_EFFECTIVE));
     expect(workflow).toContain(`BACKUP_START_AT: '${DB_BACKUP_START_AT}'`);
   });
 

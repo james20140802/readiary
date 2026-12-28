@@ -61,12 +61,16 @@ export const PRIVACY_NOTICE_ANNOUNCED = TERMS_NOTICE_ANNOUNCED;
  */
 export const PRIVACY_EFFECTIVE = TERMS_EFFECTIVE;
 /**
- * 데이터베이스 백업(제5조 제9호)을 처음 만드는 시각 — 처리방침 시행일 0시(KST). 같은 날 공고하는 개정에 함께 싣는다.
- * 백업 워크플로(.github/workflows/db-backup.yml)는 이 시각 전에는 아무것도 내려받지 않는다.
- * 12월 22일 안에 배포하지 못하면 이 개정은 따로 공고해야 한다: 공고일과 시행일(공고 뒤 7일)을 새로 정해
- * 부칙에 한 줄로 적고, 이 시각과 워크플로의 시작일을 함께 미룬다.
+ * 데이터베이스 백업(제3조 제1항의 백업 사본, 제5조 제9호) 부분의 공고일 — 12월 22일 공고한 개정과 따로 공고하고 부칙에 한 줄로 적는다.
+ * 이 날 배포돼 화면에 실려야 공고한 것이 된다. 배포가 늦어지면 아래 시행일·시각과 워크플로의 시작일을 함께 미룬다.
  */
-export const DB_BACKUP_START_AT = '2026-12-29T00:00:00+09:00';
+export const DB_BACKUP_PRIVACY_ANNOUNCED = '2026년 12월 29일';
+/** 백업 부분의 시행일 — 공고 뒤 7일(방침 제11조) */
+export const DB_BACKUP_PRIVACY_EFFECTIVE = '2027년 1월 5일';
+/**
+ * 위 시행일의 시각 — 백업 워크플로(.github/workflows/db-backup.yml)는 이 시각 전에는 아무것도 내려받지 않는다.
+ */
+export const DB_BACKUP_START_AT = '2027-01-05T00:00:00+09:00';
 /**
  * 이번 개정의 주요 변경 — /terms, /privacy 위의 개정 안내와 오늘 화면의 한 줄 안내가 쓴다.
  * 오늘 화면 안내는 공고일부터 시행일 하루가 끝날 때까지만 보이고, 닫으면 그 기기에서 다시 뜨지 않는다.
@@ -124,7 +128,7 @@ export const PRIVACY_NOTICE_REVISION = {
     '저작권 침해 신고를 받을 때 신고인의 이름, 전자우편, 전화번호(적은 경우)와 신고 내용을 처리한다는 것을 적었어요(제1조 제8호).',
     '신고 내용은 운영자만 보는 데이터베이스에 두고, 처리가 끝난 날부터 1년이 지나면 지워요(제3조 제8항).',
     '신고로 콘텐츠를 가리면 법에 따라 올린 회원에게 신고서 사본을 보내요(제4조 제4호).',
-    '기록을 잃지 않도록 하루 한 번 데이터베이스를 백업해 암호화한 뒤 GitHub(미국)에 7일 보관해요(제5조 제9호).',
+    `${DB_BACKUP_PRIVACY_EFFECTIVE}부터 기록을 잃지 않도록 하루 한 번 데이터베이스를 백업해 암호화한 뒤 GitHub(미국)에 7일 보관해요(제3조 제1항, 제5조 제9호. ${DB_BACKUP_PRIVACY_ANNOUNCED} 공고).`,
     `${ANALYTICS_PRIVACY_ANNOUNCED} 공고한 대로 ${ANALYTICS_PRIVACY_EFFECTIVE}부터 이용 분석(PostHog)을 시작해요. 설정의 "이용 분석 보내지 않기"로 끌 수 있어요.`,
   ],
 } as const;
@@ -340,4 +344,5 @@ Google 계정 로그인으로 받은 정보의 이용과 다른 앱으로의 전
 
 부칙
 이 개정 방침은 ${PRIVACY_NOTICE_ANNOUNCED} 공고하며 ${PRIVACY_EFFECTIVE}부터 시행합니다. (최초 시행 ${LEGAL_FIRST_EFFECTIVE})
-이용 분석(PostHog)에 관한 내용(제1조 제6호의 이용 분석, 제3조 제7항, 제5조 제8호, 제7조 제2항·제3항의 이용 분석 부분)은 ${ANALYTICS_PRIVACY_ANNOUNCED} 공고하였으며 ${ANALYTICS_PRIVACY_EFFECTIVE}부터 시행합니다. 그 전에는 이용 분석 정보를 수집하지 않습니다.`;
+이용 분석(PostHog)에 관한 내용(제1조 제6호의 이용 분석, 제3조 제7항, 제5조 제8호, 제7조 제2항·제3항의 이용 분석 부분)은 ${ANALYTICS_PRIVACY_ANNOUNCED} 공고하였으며 ${ANALYTICS_PRIVACY_EFFECTIVE}부터 시행합니다. 그 전에는 이용 분석 정보를 수집하지 않습니다.
+데이터베이스 백업에 관한 내용(제3조 제1항의 데이터베이스 백업 사본 부분, 제5조 제9호와 같은 조의 이전 거부 문단 중 9호 부분)은 ${DB_BACKUP_PRIVACY_ANNOUNCED} 공고하며 ${DB_BACKUP_PRIVACY_EFFECTIVE}부터 시행합니다. 그 전에는 이 백업을 만들지 않습니다.`;
