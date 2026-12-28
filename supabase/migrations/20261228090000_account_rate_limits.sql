@@ -1,6 +1,8 @@
 -- 계정별 요청 횟수 제한: 책 검색, 친구 찾기, 좋아요·댓글(기록·달의 발췌집), 문장 토론의 발제·답·답글·신고.
--- 사진 글자 읽기(begin_photo_text_read)처럼 DB가 세고 지킨다. 남는 것은 계정 id, 행동 이름, 창 시작 시각, 횟수뿐이며
--- 지난 창의 행은 다음 요청 때 지우고, 어떤 행도 이틀을 넘겨 남기지 않는다. 클라이언트는 이 표를 읽지도 쓰지도 못한다.
+-- 사진 글자 읽기(begin_photo_text_read)처럼 DB가 세고 지킨다. 남는 것은 계정 id, 행동 이름, 창 시작 시각, 횟수뿐이다.
+-- 지우기: 매일 한국 시간 자정 직후 정기 작업이 purge_rate_limit_counts()로 그날 자정 전에 시작한 창의 행을 모두 지운다
+-- (요청이 없어도 지워진다. 예약은 supabase/operations/enable-rate-limit-purge-cron.sql — 마이그레이션은 cron을 예약하지 않는다).
+-- take_rate_limit도 부를 때마다 그 사람의 지난 창과 누구의 것이든 이틀 지난 행을 지운다(보조). 클라이언트는 이 표를 읽지도 쓰지도 못한다.
 --
 -- 창은 두 가지다. burst: 10분(600초) 창, daily: 한국 날짜(자정에 초기화).
 -- 좋아요·댓글·토론은 행을 넣는 순간(BEFORE INSERT 트리거)에 센다 — 앱 API를 거치지 않고 PostgREST로 바로 넣어도 같은 한도다.
@@ -98,6 +100,26 @@ begin
 end;
 $$;
 
+-- 정기 작업이 부르는 정리. 한국 날짜로 오늘 자정 전에 시작한 창(어제까지의 하루 창, 자정 전의 10분 창)과
+-- 이미 끝난 10분 창의 행을 지운다. 오늘 세고 있는 하루 창과 지금의 10분 창은 남는다. 지운 행 수를 돌려준다.
+-- 매일 자정 직후에 돌면 어떤 행도 하루 남짓을 넘겨 남지 않고, 한 번 빠져도 다음 날 실행이 이틀 안에 지운다.
+-- p_now는 계약 시험이 시각을 고정하려고 쓴다. 정기 작업은 인자 없이 부른다.
+create function public.purge_rate_limit_counts(p_now timestamptz default now())
+returns integer
+language plpgsql set search_path = '' as $$
+declare
+  v_day timestamptz := ((p_now at time zone 'Asia/Seoul')::date)::timestamp at time zone 'Asia/Seoul';
+  v_burst timestamptz := to_timestamp(floor(extract(epoch from p_now) / 600) * 600);
+  v_deleted integer;
+begin
+  delete from public.rate_limit_counts c
+  where c.window_start < v_day
+     or (c.window_kind = 'burst' and c.window_start < v_burst);
+  get diagnostics v_deleted = row_count;
+  return v_deleted;
+end;
+$$;
+
 -- 행을 넣기 전에 센다. 첫 인자는 행동 이름이고, 토론 답 표는 답(parent_id 없음)과 답글을 나눠 센다.
 create function public.rate_limit_before_insert()
 returns trigger
@@ -158,6 +180,8 @@ create trigger debate_reports_rate_limit before insert on public.debate_reports
 
 revoke all on function public.rate_limit_rule(text) from public, anon, authenticated;
 revoke all on function public.rate_limit_before_insert() from public, anon, authenticated;
+revoke all on function public.purge_rate_limit_counts(timestamptz) from public, anon, authenticated;
+grant execute on function public.purge_rate_limit_counts(timestamptz) to service_role;
 revoke all on function public.take_rate_limit(text) from public, anon;
 grant execute on function public.take_rate_limit(text) to authenticated, service_role;
 

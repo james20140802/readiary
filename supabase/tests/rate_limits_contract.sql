@@ -233,3 +233,57 @@ begin
 exception when insufficient_privilege then null;
 end $$;
 reset role;
+
+-- ── 요청이 없어도 정기 정리가 지난 창을 지우고, 오늘 세는 행은 남긴다 ─────
+-- 시각을 고정한다: 2027-01-10 14:23 KST. 오늘 자정은 00:00 KST, 지금의 10분 창은 14:20 KST에 시작했다.
+-- 앞의 시험이 남긴 행을 비우고, take_rate_limit은 부르지 않는다.
+select t.as_nobody();
+delete from public.rate_limit_counts;
+insert into public.rate_limit_counts (user_id, action, window_kind, window_start, count) values
+  (t.id(1), 'comment', 'daily', '2027-01-09 00:00+09', 12),  -- 어제의 하루 창: 지운다
+  (t.id(2), 'like', 'daily', '2027-01-08 00:00+09', 3),      -- 그저께, 다시 오지 않은 사람: 지운다
+  (t.id(1), 'comment', 'burst', '2027-01-09 23:50+09', 4),   -- 자정 전에 시작한 10분 창: 지운다
+  (t.id(1), 'comment', 'burst', '2027-01-10 14:10+09', 2),   -- 오늘 끝난 10분 창: 지운다
+  (t.id(1), 'comment', 'daily', '2027-01-10 00:00+09', 6),   -- 오늘 세는 하루 창: 남는다
+  (t.id(1), 'comment', 'burst', '2027-01-10 14:20+09', 1),   -- 지금의 10분 창: 남는다
+  (t.id(2), 'like', 'daily', '2027-01-10 00:00+09', 9);      -- 다른 사람의 오늘: 남는다
+select t.eq('정기 정리는 지난 창 4줄을 지운다',
+  public.purge_rate_limit_counts('2027-01-10 14:23+09')::text, '4');
+select t.eq('남은 줄은 오늘 세는 창뿐이다',
+  (select string_agg(user_id::text || ':' || action || ':' || window_kind || ':' || count, ',' order by user_id, action, window_kind)
+   from public.rate_limit_counts),
+  t.id(1) || ':comment:burst:1,' || t.id(1) || ':comment:daily:6,' || t.id(2) || ':like:daily:9');
+select t.eq('같은 시각에 다시 돌아도 지우는 것이 없다',
+  public.purge_rate_limit_counts('2027-01-10 14:23+09')::text, '0');
+-- 자정 직후(00:07 KST)의 실행은 어제 하루 창을 모두 지운다
+select t.eq('다음 날 자정 직후 실행은 전날 창을 모두 지운다',
+  public.purge_rate_limit_counts('2027-01-11 00:07+09')::text, '3');
+
+-- 인자 없이(정기 작업처럼) 불러도 지금 세는 행은 남는다
+select t.as_user(1);
+select t.eq('지금 책 검색', public.take_rate_limit('book_search'), 'ok');
+select t.as_nobody();
+insert into public.rate_limit_counts (user_id, action, window_kind, window_start, count)
+  values (t.id(2), 'like', 'daily', now() - interval '3 days', 1);
+select public.purge_rate_limit_counts();
+select t.eq('인자 없는 정리는 사흘 전 행을 지운다',
+  (select count(*)::text from public.rate_limit_counts where window_start < now() - interval '2 days'), '0');
+select t.eq('오늘 센 책 검색은 남는다', t.count(1, 'book_search', 'daily'), '1');
+
+-- 정리 함수는 클라이언트가 부를 수 없다
+set role authenticated;
+do $$
+begin
+  perform public.purge_rate_limit_counts();
+  raise exception '클라이언트 정리 호출: should have failed';
+exception when insufficient_privilege then null;
+end $$;
+reset role;
+set role anon;
+do $$
+begin
+  perform public.purge_rate_limit_counts();
+  raise exception 'anon 정리 호출: should have failed';
+exception when insufficient_privilege then null;
+end $$;
+reset role;

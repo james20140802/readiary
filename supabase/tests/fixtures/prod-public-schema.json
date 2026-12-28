@@ -1697,6 +1697,7 @@
     ],
     ["confirm_copyright_notice", "p_day date"],
     ["rate_limit_before_insert", ""],
+    ["purge_rate_limit_counts", "p_now timestamp with time zone"],
     ["rate_limit_rule", "p_action text, OUT burst_max integer, OUT daily_max integer"],
     ["take_rate_limit", "p_action text"]
   ],

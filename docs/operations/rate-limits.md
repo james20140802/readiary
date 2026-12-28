@@ -37,10 +37,40 @@
 
 `public.rate_limit_counts`에 계정 id, 행동 이름, 창 종류, 창 시작 시각, 횟수만 남긴다. 무엇을 검색했는지, 누구에게 좋아요를 눌렀는지는 남기지 않는다. 클라이언트(anon·authenticated)는 읽지도 쓰지도 못한다.
 
-다음 요청 때 그 사람의 지난 창을 지우고, 어떤 요청이든 누구의 것이든 이틀 지난 행을 지운다. 그래서 다시 오지 않는 계정의 행도 다른 사람이 한 번이라도 요청하면 이틀 뒤 사라진다. 탈퇴로 `auth.users`가 지워지면 함께 지워진다.
+개인정보처리방침은 이 횟수를 늦어도 이틀 안에 지운다고 적는다. 그래서 요청이 없어도 지워지도록 두 겹으로 지운다.
+
+- **매일 정기 작업(주된 방식)**: pg_cron 작업 `readiary-rate-limit-purge`가 매일 한국 시간 00:07(UTC 15:07)에 `public.purge_rate_limit_counts()`를 부른다. 한국 날짜로 그날 자정 전에 시작한 창(어제까지의 하루 창, 자정 전의 10분 창)과 이미 끝난 10분 창의 행을 모두 지운다. 오늘 세고 있는 하루 창과 지금의 10분 창은 남는다. 그래서 어떤 행도 하루 남짓(최대 약 24시간 7분)을 넘겨 남지 않고, 한 번 실행이 빠져도 다음 날 실행이 이틀 안에 지운다. 예약은 마이그레이션이 아니라 `supabase/operations/enable-rate-limit-purge-cron.sql`에 있다(이 저장소는 마이그레이션에서 cron을 예약하지 않는다).
+- **요청 때(보조)**: `take_rate_limit`이 불릴 때마다 그 사람·그 행동의 지난 창과, 누구의 것이든 이틀 지난 행을 지운다.
+
+지우는 기준을 함수 하나(`purge_rate_limit_counts`)에 두어 계약 시험이 시각을 고정해 확인할 수 있게 했다(`supabase/tests/rate_limits_contract.sql`). 이 함수는 service_role과 소유자만 부를 수 있고 클라이언트는 부르지 못한다. 탈퇴로 `auth.users`가 지워지면 행도 함께 지워진다.
 
 ## 적용 순서
 
 1. 마이그레이션을 프로덕션에 적용한다(사람 확인 뒤).
 2. 코드를 배포한다. 코드가 먼저 나가도 책 검색·친구 찾기는 막히지 않고, 트리거가 없으니 좋아요·댓글·토론도 지금처럼 동작한다.
-3. 적용 뒤 읽기 전용으로 확인한다: `rate_limit_counts`의 RLS·권한(anon·authenticated 없음), 트리거 7개, `take_rate_limit` 실행 권한(authenticated·service_role).
+3. 적용 뒤 읽기 전용으로 확인한다: `rate_limit_counts`의 RLS·권한(anon·authenticated 없음), 트리거 7개, `take_rate_limit` 실행 권한(authenticated·service_role), `purge_rate_limit_counts` 실행 권한(service_role만).
+4. 정기 작업을 켠다: SQL Editor에서 `supabase/operations/enable-rate-limit-purge-cron.sql`을 실행한다. pg_cron은 이미 켜져 있다(web push·계정 탈퇴 작업이 쓴다). 함수가 없으면(마이그레이션 전) 예외를 내고 멈춘다. 같은 이름의 작업을 먼저 해제하므로 다시 실행해도 작업은 하나다. 비밀값은 쓰지 않는다.
+5. 등록을 확인한다:
+
+   ```sql
+   select jobname, schedule, command, active
+   from cron.job where jobname = 'readiary-rate-limit-purge';
+   ```
+
+   한 줄이고 `schedule`이 `7 15 * * *`, `active`가 `true`여야 한다.
+
+6. 다음 날 첫 실행을 확인한다(한국 시간 00:07 뒤):
+
+   ```sql
+   select d.status, d.return_message, d.start_time
+   from cron.job_run_details d join cron.job j using (jobid)
+   where j.jobname = 'readiary-rate-limit-purge'
+   order by d.start_time desc limit 3;
+
+   select count(*) from public.rate_limit_counts
+   where window_start < ((now() at time zone 'Asia/Seoul')::date)::timestamp at time zone 'Asia/Seoul';
+   ```
+
+   `status`가 `succeeded`이고, 오늘 자정 전에 시작한 행이 0이어야 한다.
+
+끄려면 `select cron.unschedule('readiary-rate-limit-purge');`. 끄면 요청 때의 보조 정리만 남아, 요청이 없는 동안에는 이틀을 넘길 수 있다.
