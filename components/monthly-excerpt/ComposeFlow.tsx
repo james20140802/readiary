@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import Button from '@/components/ui/Button';
 import Sheet from '@/components/ui/Sheet';
+import ActionBar, { BAR_TEXT_BUTTON } from '@/components/shell/ActionBar';
 import { useTopBar } from '@/components/shell/TopBarContext';
 import { useActionLock } from '@/hooks/useActionLock';
 import { apiFetch, SessionExpiredError } from '@/lib/api/fetch';
@@ -39,10 +40,6 @@ const STEP_NO: Record<Step, string> = {
   order: '2/3 순서',
   preview: '3/3 미리보기',
 };
-
-/** 떠 있는 바 왼쪽의 되돌아가기·보기 전환 — 밑줄 링크 대신 바 안의 글자 버튼으로 눌림 영역을 둔다 */
-const BAR_TEXT_BUTTON =
-  'min-h-11 shrink-0 rounded-full px-3 font-sans text-button-sm font-semibold text-accent transition-[background-color,transform] duration-150 hover:bg-ink/5 active:scale-[0.97] disabled:text-ink-faint motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
 
 /** 저장 실패 응답. 문구가 없는 오류(500 등)는 화면의 fallback을 쓴다 */
 interface SaveFailure {
@@ -205,68 +202,61 @@ export default function ComposeFlow({
         />
       )}
 
-      {/* 탭 바와 같은 재질로 떠 있는 행동 바. 모바일은 탭 바 바로 위, 넓은 화면은 본문 칸 아래에 뜬다 */}
-      <div className="pointer-events-none fixed inset-x-4 bottom-[calc(var(--app-mobile-nav-height)+8px)] z-20 lg:bottom-6 lg:left-[var(--app-side)] lg:right-0 lg:pl-20 lg:pr-14">
-        <div
-          className={`bar-material tabbar-glass pointer-events-auto mx-auto flex min-h-[60px] w-full items-center justify-between gap-2 rounded-[32px] py-1.5 pl-2 pr-1.5 ${wide ? 'max-w-[960px]' : 'max-w-[640px]'}`}
-        >
-          {step === 'pick' && (
-            <>
-              {picks.length === 0 ? (
-                <span className="px-3 font-sans text-button-sm text-ink-sub">
-                  문장을 골라 주세요
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  aria-pressed={pickedView}
-                  onClick={() => setPickedView((v) => !v)}
-                  className={BAR_TEXT_BUTTON}
-                >
-                  {pickedView ? '전체 문장 보기' : `고른 문장 ${picks.length}`}
-                </button>
-              )}
-              <Button disabled={picks.length === 0} onClick={() => setStep('order')}>
-                순서 정하기
-              </Button>
-            </>
-          )}
-          {step === 'order' && (
-            <>
-              <button type="button" onClick={() => setStep('pick')} className={BAR_TEXT_BUTTON}>
-                문장 다시 고르기
-              </button>
-              <Button onClick={() => setStep('preview')}>미리보기</Button>
-            </>
-          )}
-          {step === 'preview' && (
-            <>
+      <ActionBar wide={wide}>
+        {step === 'pick' && (
+          <>
+            {picks.length === 0 ? (
+              <span className="px-3 font-sans text-button-sm text-ink-sub">문장을 골라 주세요</span>
+            ) : (
               <button
                 type="button"
-                disabled={lock.busy}
-                onClick={() => setStep('order')}
+                aria-pressed={pickedView}
+                onClick={() => setPickedView((v) => !v)}
                 className={BAR_TEXT_BUTTON}
               >
-                순서 정하기
+                {pickedView ? '전체 문장 보기' : `고른 문장 ${picks.length}`}
               </button>
-              <span className="flex min-w-0 items-center gap-2">
-                {effectiveShare === null && (
-                  <span className="min-w-0 text-right font-sans text-fine leading-tight text-ink-sub">
-                    공개 범위를 골라 주세요
-                  </span>
-                )}
-                <Button
-                  disabled={lock.busy || effectiveShare === null}
-                  loading={lock.busy}
-                  onClick={() => void save()}
-                >
-                  엮기
-                </Button>
-              </span>
-            </>
-          )}
-        </div>
-      </div>
+            )}
+            <Button disabled={picks.length === 0} onClick={() => setStep('order')}>
+              순서 정하기
+            </Button>
+          </>
+        )}
+        {step === 'order' && (
+          <>
+            <button type="button" onClick={() => setStep('pick')} className={BAR_TEXT_BUTTON}>
+              문장 다시 고르기
+            </button>
+            <Button onClick={() => setStep('preview')}>미리보기</Button>
+          </>
+        )}
+        {step === 'preview' && (
+          <>
+            <button
+              type="button"
+              disabled={lock.busy}
+              onClick={() => setStep('order')}
+              className={BAR_TEXT_BUTTON}
+            >
+              순서 정하기
+            </button>
+            <span className="flex min-w-0 items-center gap-2">
+              {effectiveShare === null && (
+                <span className="min-w-0 text-right font-sans text-fine leading-tight text-ink-sub">
+                  공개 범위를 골라 주세요
+                </span>
+              )}
+              <Button
+                disabled={lock.busy || effectiveShare === null}
+                loading={lock.busy}
+                onClick={() => void save()}
+              >
+                엮기
+              </Button>
+            </span>
+          </>
+        )}
+      </ActionBar>
 
       <Sheet open={guard.pending !== null} onClose={guard.stay} title="고른 문장이 사라져요">
         <p className="font-sans text-body text-ink-sub">

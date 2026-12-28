@@ -4,28 +4,25 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ExcerptBooklet from '@/components/books/ExcerptBooklet';
+import { TopBarProvider } from '@/components/shell/TopBarContext';
 import MonthlyExcerptExport from '../MonthlyExcerptExport';
 import { item, stubBrowser } from './fixtures';
 
 stubBrowser(vi.stubGlobal);
 afterEach(cleanup);
 
-// 시트는 닫힌 상태에서 열릴 때 고르기 단계로 들어간다
-const open = (items = [item(1)]) => {
-  const el = (isOpen: boolean) =>
-    h(MonthlyExcerptExport, { month: '2026-03', items, open: isOpen, onOpenChange: () => {} });
-  render(el(false)).rerender(el(true));
-};
+const show = (items = [item(1)]) =>
+  render(h(TopBarProvider, null, h(MonthlyExcerptExport, { month: '2026-03', items })));
 
 describe('MonthlyExcerptExport', () => {
   it('비공개 문장이 있으면 내보내기 전에 알린다', () => {
-    open([item(1), item(2, { isPrivate: true })]);
+    show([item(1), item(2, { isPrivate: true })]);
     expect(screen.getByText('비공개 문장이 포함돼요')).toBeTruthy();
   });
-  it('비공개가 없으면 알리지 않는다', () => {
-    open();
+  it('비공개가 없으면 알리지 않고, 줄마다 책 이름을 적는다', () => {
+    show();
     expect(screen.queryByText('비공개 문장이 포함돼요')).toBeNull();
-    expect(screen.getByRole('button', { name: /한 장으로/ })).toBeTruthy();
+    expect(screen.getByText(/^아무튼, 메모 · /)).toBeTruthy();
   });
 });
 

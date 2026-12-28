@@ -6,6 +6,7 @@ export interface BookExcerptEntry {
   id: string;
   date: string;
   quote: string | null;
+  is_private: boolean | null;
 }
 
 export interface BookExcerptsData {
@@ -43,7 +44,7 @@ export async function fetchBookExcerpts(bookId: string): Promise<BookExcerptsDat
   const { rows: entries, error: entriesError } = await fetchAllRows<BookExcerptEntry>((from, to) =>
     supabase
       .from('entries')
-      .select('id, date, quote')
+      .select('id, date, quote, is_private')
       .eq('user_book_id', userBook.id)
       .order('date', { ascending: true })
       .order('created_at', { ascending: true })
