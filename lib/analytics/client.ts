@@ -198,16 +198,27 @@ const MAX_FRAMES = 50;
 const APOSTROPHE_HOLD = '\uE000';
 
 /**
- * 오류 메시지에서 이용자가 쓴 글이 섞일 수 있는 부분을 지운다 — 따옴표로 묶인 글(길이와 상관없이. JSON 해석 오류가
- * 입력의 앞부분을 따옴표로 붙인다), 이메일 주소, 인터넷 주소. 그 뒤 앞 300자만 남긴다.
- * 영어 글자 사이의 작은따옴표(축약형)는 따옴표 쌍으로 보지 않는다.
+ * 첫 따옴표부터 마지막 따옴표까지를 한꺼번에 지운다. JSON 해석 오류는 입력의 앞부분을 따옴표 안에 그대로 붙여서
+ * (`"a "secret" b" is not valid JSON`) 안쪽 따옴표로는 글의 경계를 알 수 없다 — 그래서 넓게 지운다.
+ * 따옴표가 하나만 남으면 그 뒤를 모두 버린다.
+ */
+function maskQuoted(text: string, quote: string): string {
+  const first = text.indexOf(quote);
+  if (first < 0) return text;
+  const last = text.lastIndexOf(quote);
+  if (last === first) return `${text.slice(0, first)}${quote}…`;
+  return `${text.slice(0, first)}${quote}…${quote}${text.slice(last + 1)}`;
+}
+
+/**
+ * 오류 메시지에서 이용자가 쓴 글이 섞일 수 있는 부분을 지운다 — 따옴표로 묶인 글(길이와 상관없이, 첫 따옴표부터
+ * 마지막 따옴표까지), 이메일 주소, 인터넷 주소. 그 뒤 앞 300자만 남긴다.
+ * 영어 글자 사이의 작은따옴표(축약형)는 따옴표로 보지 않는다.
  */
 export function scrubExceptionMessage(message: unknown): string | undefined {
   if (typeof message !== 'string') return undefined;
-  return message
-    .replace(/"(?:[^"\\]|\\.)*"/g, '"…"')
-    .replace(/([A-Za-z])'(?=[A-Za-z])/g, `$1${APOSTROPHE_HOLD}`)
-    .replace(/'(?:[^'\\\n]|\\.)*'/g, "'…'")
+  const held = message.replace(/([A-Za-z])'(?=[A-Za-z])/g, `$1${APOSTROPHE_HOLD}`);
+  return maskQuoted(maskQuoted(held, '"'), "'")
     .replaceAll(APOSTROPHE_HOLD, "'")
     .replace(/[^\s@"'<>()]+@[^\s@"'<>()]+\.[^\s@"'<>()]+/g, '[email]')
     .replace(/\b(?:https?|wss?|blob|data):[^\s"'<>)]*/gi, '[url]')

@@ -861,6 +861,27 @@ describe('scrubCapture — $exception (오류 기록)', () => {
     expect(scrubExceptionMessage("It's fine")).toBe("It's fine");
   });
 
+  it('removes JSON parse excerpts even when the input has its own double quotes', () => {
+    const parseError = (input: string) => {
+      try {
+        JSON.parse(input);
+      } catch (error) {
+        return (error as Error).message;
+      }
+      throw new Error('parsed');
+    };
+    const embedded = scrubExceptionMessage(parseError('a "비밀" b'))!;
+    expect(embedded).not.toContain('비밀');
+    expect(embedded).toMatch(/^Unexpected token '…', "…" is not valid JSON$/);
+    const singleInside = scrubExceptionMessage(parseError(`x '메모' "주소" y`))!;
+    expect(singleInside).not.toMatch(/메모|주소/);
+  });
+
+  it('drops everything after a lone quote', () => {
+    expect(scrubExceptionMessage('Unexpected "비밀 메모')).toBe('Unexpected "…');
+    expect(scrubExceptionMessage("failed for '철수 메모")).toBe("failed for '…");
+  });
+
   it('cuts the message to 300 characters', () => {
     expect(scrubExceptionMessage('a'.repeat(500))).toHaveLength(EXCEPTION_MESSAGE_MAX);
     expect(EXCEPTION_MESSAGE_MAX).toBe(300);
