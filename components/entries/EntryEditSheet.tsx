@@ -10,6 +10,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { SHEET_TRANSITION } from '@/lib/motion';
 import { Entry } from '@/types/entry';
 import InertBackground from '@/components/ui/InertBackground';
+import SheetArea from '@/components/ui/SheetArea';
 import Modal from '@/components/ui/Modal';
 import Button from '@/components/ui/Button';
 import EntryFormBody, { EntryFormValues } from './EntryFormBody';
@@ -127,14 +128,14 @@ export default function EntryEditSheet({
               transition={{ duration: 0.32 }}
               className="fixed inset-0 bg-scrim/[.32]"
             />
-            <div className="fixed inset-0 flex items-end justify-center lg:items-center">
+            <SheetArea>
               <DialogPanel as={Fragment}>
                 <motion.div
                   initial={{ y: '100%' }}
                   animate={{ y: 0 }}
                   exit={{ y: '100%' }}
                   transition={SHEET_TRANSITION}
-                  className="mx-auto flex max-h-[88dvh] w-full max-w-[560px] flex-col rounded-t-[18px] bg-sheet text-ink shadow-[0_-10px_40px_-10px_rgb(30_20_10/.35)] lg:rounded-[16px] lg:shadow-[0_30px_80px_-20px_rgb(30_20_10/.45)]"
+                  className="mx-auto flex max-h-[var(--sheet-max,88dvh)] w-full max-w-[560px] flex-col rounded-t-[18px] bg-sheet text-ink shadow-[0_-10px_40px_-10px_rgb(30_20_10/.35)] lg:rounded-[16px] lg:shadow-[0_30px_80px_-20px_rgb(30_20_10/.45)]"
                 >
                   <div
                     aria-hidden
@@ -189,7 +190,7 @@ export default function EntryEditSheet({
                   </div>
                 </motion.div>
               </DialogPanel>
-            </div>
+            </SheetArea>
           </Dialog>
         )}
       </AnimatePresence>
