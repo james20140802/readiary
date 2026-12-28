@@ -66,6 +66,45 @@ describe('Textarea autoGrow', () => {
     }
   });
 
+  it('높이를 다시 잴 때 스크롤되던 시트 본문이 위로 당겨지지 않는다', () => {
+    function InSheet() {
+      const [v, setV] = useState('');
+      return h(
+        'div',
+        { 'data-testid': 'sheet' },
+        h(Textarea, {
+          'aria-label': '글',
+          autoGrow: true,
+          value: v,
+          onChange: (e) => setV(e.target.value),
+        })
+      );
+    }
+    render(h(InSheet));
+    const sheet = screen.getByTestId('sheet');
+    const area = screen.getByLabelText('글') as HTMLTextAreaElement;
+    let top = 54;
+    Object.defineProperty(sheet, 'scrollTop', {
+      configurable: true,
+      get: () => top,
+      set: (n: number) => {
+        top = n;
+      },
+    });
+    // 높이가 auto인 채로 배치를 다시 계산하면(scrollHeight를 읽는 순간) 내용이 짧아져
+    // 브라우저가 시트 스크롤을 0으로 당기고 되돌리지 않는 것을 흉내 낸다
+    Object.defineProperty(area, 'scrollHeight', {
+      configurable: true,
+      get: () => {
+        if (area.style.height === 'auto') top = 0;
+        return 240;
+      },
+    });
+    fireEvent.change(area, { target: { value: '긴 글\n여러 줄' } });
+    expect(area.style.height).toBe('240px');
+    expect(sheet.scrollTop).toBe(54);
+  });
+
   it('autoGrow가 없으면 지금처럼 둔다', () => {
     render(h(Textarea, { 'aria-label': '글' }));
     expect((screen.getByLabelText('글') as HTMLElement).className).not.toContain('resize-none');

@@ -7,6 +7,8 @@
 /* ── 문장 표지 ── */
 .cover {
   position: relative;
+  /* 글자 크기를 표지 폭에 맞추는 기준(cqi) — 폭은 바깥에서 정해지므로 내용이 폭을 바꾸지 않는다 */
+  container-type: inline-size;
   width: min(230px, 60vw);
   aspect-ratio: 7 / 10;
   background: #26395e;
@@ -63,19 +65,25 @@
     monospace;
   opacity: 0.7;
 }
+/*
+ * 데스크톱 표지는 340px이 기준이지만, 첫 장의 왼쪽 칸은 비율(.9fr)로 줄어든다.
+ * 가로 약 1060px 미만에서 340px 고정 표지가 칸을 넘어 오른쪽 판권을 덮었으므로, 칸보다 넓어지지 않게 하고
+ * 여백과 글자도 340px 표지와 같은 비율로 함께 줄인다. 1cqi는 표지 안쪽(여백을 뺀) 폭의 1%이고, 340px 표지의 안쪽 폭은 270px이다.
+ */
 @media (min-width: 1024px) {
   .cover {
-    width: 340px;
-    padding: 32px 30px 26px 40px;
+    width: min(340px, 100%);
+    /* 패딩의 %는 칸 폭 기준이다 — 칸이 340px보다 좁을 때만 줄어들고, 그때는 표지 폭과 칸 폭이 같다 */
+    padding: min(32px, 9.4%) min(30px, 8.8%) min(26px, 7.6%) min(40px, 11.8%);
   }
   .coverTitle {
-    font-size: 30px;
+    font-size: min(30px, 11.1cqi);
   }
   .coverTitleMd {
-    font-size: 24px;
+    font-size: min(24px, 8.9cqi);
   }
   .coverTitleSm {
-    font-size: 20px;
+    font-size: min(20px, 7.4cqi);
   }
 }
 
