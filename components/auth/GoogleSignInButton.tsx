@@ -1,10 +1,13 @@
 'use client';
 
+import { useSyncExternalStore } from 'react';
 import { useActionLock } from '@/hooks/useActionLock';
 import { toast } from 'sonner';
 import Button from '@/components/ui/Button';
 import { createSupabaseClient } from '@/lib/supabase/client';
 import { buildOAuthRedirectTo } from '@/lib/auth/oauthRedirect';
+import { detectInAppBrowser } from '@/lib/auth/inAppBrowser';
+import InAppBrowserNotice from '@/components/auth/InAppBrowserNotice';
 
 interface GoogleSignInButtonProps {
   /** 로그인 뒤 돌아갈 같은 오리진 경로(`?redirect=`) — 없으면 홈 */
@@ -42,6 +45,17 @@ function GoogleMark() {
   );
 }
 
+const noopSubscribe = () => () => {};
+
+/** 브라우저에서만 읽는 User-Agent — 서버 그림에서는 빈 값이라 일반 버튼이 먼저 그려진다 */
+function useUserAgent(): string {
+  return useSyncExternalStore(
+    noopSubscribe,
+    () => navigator.userAgent,
+    () => ''
+  );
+}
+
 /**
  * Google 계정으로 로그인·가입. Supabase가 Google을 거쳐 `/auth/confirm?code=`로 돌려보내면
  * 서버 착지가 세션을 세우고 프로필 유무에 따라 온보딩 또는 목적지로 보낸다. 사용자가 Google에서
@@ -57,6 +71,8 @@ export default function GoogleSignInButton({
 }: GoogleSignInButtonProps) {
   const action = useActionLock();
   const loading = action.busy;
+  const userAgent = useUserAgent();
+  const inApp = userAgent ? detectInAppBrowser(userAgent, window.location.href) : null;
 
   const handleClick = async () => {
     if (disabled || !action.acquire()) return;
@@ -82,6 +98,9 @@ export default function GoogleSignInButton({
       toast.error('Google 로그인을 시작하지 못했습니다. 다시 시도해주세요.');
     }
   };
+
+  // 앱 안 브라우저에서는 Google이 로그인을 막는다(403 disallowed_useragent) — 바깥 브라우저로 안내한다
+  if (inApp) return <InAppBrowserNotice browser={inApp} url={window.location.href} />;
 
   return (
     <Button

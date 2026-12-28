@@ -18,6 +18,12 @@ import { exceedsCanvasLimits, pixelRatioFor } from '@/lib/share/canvas-limits';
 import { LIGHT_PALETTE } from '@/lib/share/palette';
 import { formatReadingPeriod } from '@/lib/dates';
 import { layoutQuote, QUOTE_TIERS, type QuotePage } from '@/lib/export/excerpt-cards';
+import {
+  canAddToExport,
+  exceedsExportLimit,
+  excerptExportLimit,
+  initialExportSelection,
+} from '@/lib/export/excerpt-limit';
 
 type ExportMode = 'long' | 'cards';
 type Stage = 'choose' | 'generating' | 'preview';
@@ -120,7 +126,28 @@ export default function ExportExcerptsButton({
   notice,
   ...props
 }: ExportExcerptsButtonProps) {
-  const { bookTitle, author, quotes, entryDates, monthly, coverQuote } = props;
+  const { bookTitle, author, quotes: allQuotes, entryDates, monthly, coverQuote } = props;
+  // 한 책의 문장을 너무 많이 앱 밖으로 내보내지 않게 책마다 고른 문장만 담는다(lib/export/excerpt-limit.ts)
+  const limit = excerptExportLimit();
+  const limited = exceedsExportLimit(allQuotes, limit, bookTitle);
+  // null이면 아직 고르지 않은 상태 — 책마다 앞에서부터 제한 수만큼으로 본다
+  const [picked, setPicked] = useState<string[] | null>(null);
+  const selected = new Set(picked ?? initialExportSelection(allQuotes, limit, bookTitle));
+  const quotes = limited ? allQuotes.filter((q) => selected.has(q.id)) : allQuotes;
+  // 고른 문장만 내보낼 때는 표지도 그 문장들로 맞춘다 — 고르지 않은 표지 문장은 싣지 않고, 달의 책별 수는 다시 센다
+  const shownCoverQuote =
+    limited && coverQuote && !quotes.some((q) => q.quote === coverQuote) ? null : coverQuote;
+  const shownMonthly =
+    limited && monthly?.booksFor
+      ? { ...monthly, books: monthly.booksFor(quotes.map((q) => q.id)) }
+      : monthly;
+  const togglePick = (id: string) => {
+    if (selected.has(id)) {
+      setPicked([...selected].filter((x) => x !== id));
+    } else if (canAddToExport(allQuotes, selected, id, limit, bookTitle)) {
+      setPicked([...selected, id]);
+    }
+  };
   const exportAction = useActionLock();
   const longRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -157,6 +184,7 @@ export default function ExportExcerptsButton({
     previewUrlsRef.current = [];
     setStage(null);
     setMode(null);
+    setPicked(null);
     setFiles([]);
     setPreviewUrls([]);
     onOpenChange?.(false);
@@ -332,6 +360,40 @@ export default function ExportExcerptsButton({
         {stage === 'choose' && notice && (
           <p className="mt-1 font-sans text-caption text-ink-sub">{notice}</p>
         )}
+        {stage === 'choose' && limited && (
+          <fieldset className="mt-2 font-sans">
+            <legend className="text-caption text-ink-sub">
+              책 한 권에서 {limit}문장까지 이미지로 내보낼 수 있어요. 책의 문장을 많이 공개하면
+              저작권 문제가 될 수 있어서예요. 담을 문장을 골라 주세요.
+            </legend>
+            <ul className="mt-2 max-h-[34dvh] space-y-1 overflow-y-auto">
+              {allQuotes.map((q) => {
+                const checked = selected.has(q.id);
+                const disabled =
+                  !checked && !canAddToExport(allQuotes, selected, q.id, limit, bookTitle);
+                return (
+                  <li key={q.id}>
+                    <label
+                      className={`flex min-h-11 items-start gap-2 py-1 text-caption ${disabled ? 'text-ink-faint' : 'text-ink'}`}
+                    >
+                      <input
+                        type="checkbox"
+                        className="mt-1 h-4 w-4 flex-none accent-accent"
+                        checked={checked}
+                        disabled={disabled}
+                        onChange={() => togglePick(q.id)}
+                      />
+                      <span className="line-clamp-2 font-serif">
+                        {q.bookTitle ? `${q.bookTitle} · ` : ''}
+                        {q.quote}
+                      </span>
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+          </fieldset>
+        )}
         {stage === 'choose' && (
           <div className="mt-3 grid grid-cols-2 gap-3">
             <button
@@ -340,6 +402,7 @@ export default function ExportExcerptsButton({
                 setMode('long');
                 setStage('generating');
               }}
+              disabled={quotes.length === 0}
               className={TILE}
             >
               <span className="block font-sans text-[16px] font-semibold text-ink">한 장으로</span>
@@ -353,6 +416,7 @@ export default function ExportExcerptsButton({
                 setMode('cards');
                 setStage('generating');
               }}
+              disabled={quotes.length === 0}
               className={TILE}
             >
               <span className="block font-sans text-[16px] font-semibold text-ink">
@@ -435,7 +499,12 @@ export default function ExportExcerptsButton({
       {stage === 'generating' && mode === 'long' && (
         <div style={{ position: 'fixed', left: '-10000px', top: 0 }} aria-hidden>
           <div ref={longRef} style={{ width: 540, ...LIGHT_PALETTE }} className="bg-paper p-10">
-            <ExcerptBooklet {...props} />
+            <ExcerptBooklet
+              {...props}
+              quotes={quotes}
+              coverQuote={shownCoverQuote}
+              monthly={shownMonthly}
+            />
           </div>
         </div>
       )}
@@ -465,13 +534,13 @@ export default function ExportExcerptsButton({
                     {author}
                   </p>
                 )}
-                {!monthly && coverQuote && <CoverQuote text={coverQuote} />}
+                {!monthly && shownCoverQuote && <CoverQuote text={shownCoverQuote} />}
                 {readingPeriod && (
                   <p className="mt-8 text-[13px] font-normal leading-5 tabular-nums text-ink-faint">
                     {readingPeriod}
                   </p>
                 )}
-                {monthly && <MonthlyBooks books={monthly.books} />}
+                {shownMonthly && <MonthlyBooks books={shownMonthly.books} />}
               </div>
             </div>
           </div>
