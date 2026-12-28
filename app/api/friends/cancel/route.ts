@@ -1,3 +1,4 @@
+import { invalidBody, readJsonObject } from '@/lib/api/body';
 import { serverError } from '@/lib/api/errors';
 import { unauthorized } from '@/lib/api/auth';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -5,7 +6,6 @@ import { NextResponse } from 'next/server';
 
 export async function DELETE(req: Request) {
   const supabase = await createSupabaseServerClient();
-  const { friendUserId } = await req.json(); // 요청 받은 사람의 user_id
 
   const {
     data: { user },
@@ -13,6 +13,10 @@ export async function DELETE(req: Request) {
 
   const myId = user?.id;
   if (!myId) return unauthorized();
+
+  const body = await readJsonObject(req);
+  if (!body) return invalidBody();
+  const { friendUserId } = body; // 요청 받은 사람의 user_id
 
   const { data, error } = await supabase
     .from('friends')

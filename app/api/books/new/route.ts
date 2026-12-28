@@ -1,3 +1,4 @@
+import { invalidBody, readJsonObject } from '@/lib/api/body';
 import { unauthorized } from '@/lib/api/auth';
 import { revalidatePath } from 'next/cache';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -21,8 +22,9 @@ export async function POST(req: Request) {
       return unauthorized();
     }
 
-    const { title, author, total_pages, isbn, cover_url, client_request_id, source } =
-      await req.json();
+    const body = await readJsonObject(req);
+    if (!body) return invalidBody();
+    const { title, author, total_pages, isbn, cover_url, client_request_id, source } = body;
     if (
       typeof title !== 'string' ||
       !title.trim() ||

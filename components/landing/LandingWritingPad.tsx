@@ -60,7 +60,6 @@ export default function LandingWritingPad() {
       <div className={s.tabs}>
         <span className={s.on}>책의 문장</span>
         <span>나의 생각</span>
-        <span>필사</span>
       </div>
       <div className={s.tw}>
         <span ref={textRef} />

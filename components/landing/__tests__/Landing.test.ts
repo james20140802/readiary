@@ -28,6 +28,18 @@ describe('랜딩', () => {
     expect(html).not.toMatch(/<button/);
   });
 
+  it('아직 화면이 없는 필사 기능을 소개하지 않는다', () => {
+    // /pilsa는 주소만 예약돼 있다 — 본문 문구에도, 쓰는 장면의 탭 그림에도 "필사"가 없어야 한다
+    expect(html).not.toContain('필사');
+  });
+
+  it('쓰는 장면 소개에서 쪽수 이야기를 꺼내지 않는다', () => {
+    // 쪽수는 선택 정보라 첫 화면에서 따로 안내하지 않는다 — 문단에도 칩에도 두지 않는다
+    expect(html).toContain('전자책이어도 괜찮아요');
+    expect(html).not.toContain('쪽수를 몰라도');
+    expect(html).not.toContain('쪽수는 선택');
+  });
+
   it('푸터에 약관과 개인정보처리방침 링크를 둔다', () => {
     expect(html).toContain('href="/terms"');
     expect(html).toContain('href="/privacy"');

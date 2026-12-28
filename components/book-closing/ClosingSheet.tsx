@@ -172,7 +172,7 @@ export default function ClosingSheet({
             disabled={busy}
             onChange={(e) => setBody(e.target.value)}
             // 긴 글은 칸 안에서 넘겨 읽는다 — 시트가 넘치면 자동 높이 맞춤이 시트 스크롤을 맨 위로 튕긴다
-            className="max-h-[45dvh] overflow-y-auto font-serif"
+            className="max-h-[calc(45*var(--sheet-vh,1dvh))] overflow-y-auto font-serif"
           />
           <div className="mt-4 flex min-h-[54px] items-center gap-3 border-y border-hairline font-sans text-[17px] font-medium text-ink">
             <span id={privateId}>나만 보기</span>

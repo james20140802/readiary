@@ -1,3 +1,4 @@
+import { invalidBody, readJsonObject } from '@/lib/api/body';
 import { serverError } from '@/lib/api/errors';
 import { unauthorized } from '@/lib/api/auth';
 import { trackServer } from '@/lib/analytics/server';
@@ -51,14 +52,6 @@ export async function GET(request: Request) {
 
 // POST: 댓글 작성
 export async function POST(request: Request) {
-  const body = await request.json();
-  // PostgreSQL returns UUIDs in lowercase regardless of the request's casing.
-  const canonicalUuid = (value: unknown) =>
-    typeof value === 'string' && isUuid(value) ? value.toLowerCase() : value;
-  const entryId = canonicalUuid(body.entryId) as string;
-  const parentId = canonicalUuid(body.parentId) as string | undefined;
-  const client_comment_id = canonicalUuid(body.client_comment_id) as string | undefined;
-  const { content } = body;
   const supabase = await createSupabaseServerClient();
 
   // 현재 로그인 유저 확인
@@ -66,6 +59,16 @@ export async function POST(request: Request) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return unauthorized();
+
+  const body = await readJsonObject(request);
+  if (!body) return invalidBody();
+  // PostgreSQL returns UUIDs in lowercase regardless of the request's casing.
+  const canonicalUuid = (value: unknown) =>
+    typeof value === 'string' && isUuid(value) ? value.toLowerCase() : value;
+  const entryId = canonicalUuid(body.entryId) as string;
+  const parentId = canonicalUuid(body.parentId) as string | undefined;
+  const client_comment_id = canonicalUuid(body.client_comment_id) as string | undefined;
+  const { content } = body;
 
   if (client_comment_id !== undefined && !isUuid(client_comment_id)) {
     return NextResponse.json({ error: 'Invalid comment ID' }, { status: 400 });

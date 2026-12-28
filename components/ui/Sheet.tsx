@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useMediaQuery } from 'react-responsive';
 import { EASE_DRAWER, EASE_OUT } from '@/lib/motion';
 import InertBackground from '@/components/ui/InertBackground';
+import SheetArea from '@/components/ui/SheetArea';
 
 interface SheetProps {
   open: boolean;
@@ -69,7 +70,7 @@ export default function Sheet({
             transition={{ duration: 0.32 }}
             className="fixed inset-0 bg-scrim/[.32]"
           />
-          <div className="fixed inset-0 flex items-end justify-center lg:items-center">
+          <SheetArea>
             <DialogPanel as={Fragment}>
               <motion.div
                 initial={isDesktop ? { opacity: 0, scale: 0.97 } : { y: '100%' }}
@@ -80,7 +81,7 @@ export default function Sheet({
                     ? { duration: 0.2, ease: EASE_OUT }
                     : { duration: 0.32, ease: EASE_DRAWER }
                 }
-                className="mx-auto max-h-[88dvh] w-full max-w-[560px] overflow-auto overscroll-contain rounded-t-[18px] bg-sheet text-ink shadow-[0_-10px_40px_-10px_rgb(30_20_10/.35)] lg:rounded-[16px] lg:shadow-[0_30px_80px_-20px_rgb(30_20_10/.45)]"
+                className="mx-auto max-h-[var(--sheet-max,88dvh)] w-full max-w-[560px] overflow-auto overscroll-contain rounded-t-[18px] bg-sheet text-ink shadow-[0_-10px_40px_-10px_rgb(30_20_10/.35)] lg:rounded-[16px] lg:shadow-[0_30px_80px_-20px_rgb(30_20_10/.45)]"
               >
                 <div
                   aria-hidden
@@ -107,7 +108,7 @@ export default function Sheet({
                 </div>
               </motion.div>
             </DialogPanel>
-          </div>
+          </SheetArea>
         </Dialog>
       )}
     </AnimatePresence>

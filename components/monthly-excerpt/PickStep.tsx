@@ -1,9 +1,9 @@
 'use client';
 
-import { useId, useLayoutEffect, useRef, useState } from 'react';
-import { Check } from 'lucide-react';
+import { useLayoutEffect, useRef } from 'react';
 import Button from '@/components/ui/Button';
 import Chip from '@/components/ui/Chip';
+import QuotePickRow from '@/components/entry/QuotePickRow';
 import { pickFromCandidate } from '@/lib/monthly-excerpt/compose';
 import type { ComposePick } from '@/lib/monthly-excerpt/compose';
 import { dayLabel } from '@/lib/monthly-excerpt/month';
@@ -47,9 +47,10 @@ export default function PickStep({ list, chips, picks, onToggle, pickedView }: P
       <div>
         <ul ref={pickedList}>
           {picks.map((p, i) => (
-            <QuoteRow
+            <QuotePickRow
               key={p.entryId}
-              row={p}
+              quote={p.quote}
+              meta={rowMeta(p)}
               checked
               onToggle={() => {
                 removedAt.current = i;
@@ -134,9 +135,10 @@ export default function PickStep({ list, chips, picks, onToggle, pickedView }: P
           <>
             <ul>
               {list.items.map((c) => (
-                <QuoteRow
+                <QuotePickRow
                   key={c.entryId}
-                  row={c}
+                  quote={c.quote}
+                  meta={rowMeta(c)}
                   checked={checked.has(c.entryId)}
                   onToggle={() => onToggle(pickFromCandidate(c))}
                 />
@@ -172,82 +174,11 @@ export default function PickStep({ list, chips, picks, onToggle, pickedView }: P
   );
 }
 
-type Row = Candidate | ComposePick;
-
-function QuoteRow({
-  row,
-  checked,
-  onToggle,
-}: {
-  row: Row;
-  checked: boolean;
-  onToggle: () => void;
-}) {
-  const id = useId();
-  const quoteId = `${id}-q`;
-  const metaId = `${id}-m`;
-  const quoteRef = useRef<HTMLSpanElement>(null);
-  const [open, setOpen] = useState(false);
-  const [clamped, setClamped] = useState(false);
-
-  // 세 줄을 넘는 문장에만 '전체 보기'를 둔다
-  useLayoutEffect(() => {
-    const el = quoteRef.current;
-    if (!el || open) return;
-    const measure = () => setClamped(el.scrollHeight > el.clientHeight + 1);
-    measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [row.quote, open]);
-
-  return (
-    <li className="border-t border-hairline py-3">
-      <label className="grid cursor-pointer grid-cols-[28px_minmax(0,1fr)] gap-x-2.5">
-        <input
-          type="checkbox"
-          checked={checked}
-          onChange={onToggle}
-          aria-labelledby={quoteId}
-          aria-describedby={metaId}
-          className="peer sr-only"
-        />
-        <span
-          aria-hidden
-          className={`mt-0.5 grid h-[22px] w-[22px] place-items-center rounded-full border text-ink-invert transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-paper ${checked ? 'border-accent bg-accent' : 'border-hairline-strong bg-paper'}`}
-        >
-          {checked && <Check size={14} strokeWidth={2.5} />}
-        </span>
-        <span className="min-w-0">
-          <span
-            id={quoteId}
-            ref={quoteRef}
-            className={`whitespace-pre-wrap break-keep font-serif text-[16px] font-medium leading-[1.55] text-ink [overflow-wrap:anywhere] ${open ? 'block' : 'line-clamp-3'}`}
-          >
-            {row.quote}
-          </span>
-          <span id={metaId} className="mt-1 block font-sans text-fine text-ink-faint">
-            {row.bookTitle} · {dayLabel(row.date)}
-            {row.hasNote && ' · 생각 있음'}
-            {row.isPrivate && ' · 비공개'}
-          </span>
-        </span>
-      </label>
-      {/* 체크 라벨 안에 버튼을 넣을 수 없어 라벨 바로 아래, 문장 칸에 맞춰 둔다 */}
-      {(clamped || open) && (
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={() => setOpen((v) => !v)}
-          className="ml-[38px] min-h-10 font-sans text-fine font-semibold text-accent"
-        >
-          {open ? '접기' : '전체 보기'}
-        </button>
-      )}
-    </li>
-  );
-}
+/** 문장 아래 한 줄 — 책과 날짜, 생각·비공개 여부 */
+const rowMeta = (row: Candidate | ComposePick) =>
+  [row.bookTitle, dayLabel(row.date), row.hasNote && '생각 있음', row.isPrivate && '비공개']
+    .filter(Boolean)
+    .join(' · ');
 
 function ListSkeleton() {
   return (

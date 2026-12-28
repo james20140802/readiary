@@ -10,6 +10,7 @@ import { SessionExpiredError } from '@/lib/api/fetch';
 import { useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useActionLock } from '@/hooks/useActionLock';
+import { useAutoGrow } from '@/hooks/useAutoGrow';
 import { todayKST } from '@/lib/dates';
 import { hasEntryContent } from '@/lib/entries/validation';
 import Button from '@/components/ui/Button';
@@ -90,6 +91,9 @@ export default function EntryFormBody({
   const privateId = useId();
   const privateHelpId = useId();
   const quoteRef = useRef<HTMLTextAreaElement>(null);
+  const noteRef = useRef<HTMLTextAreaElement>(null);
+  useAutoGrow(quoteRef, quote);
+  useAutoGrow(noteRef, note);
   const [contentError, setContentError] = useState(false);
   const [error, setError] = useState('');
   const [needsReload, setNeedsReload] = useState(false);
@@ -214,6 +218,7 @@ export default function EntryFormBody({
           <textarea
             disabled={locked}
             id="entry-note"
+            ref={noteRef}
             aria-invalid={contentError || undefined}
             aria-describedby={contentError ? errorId : undefined}
             value={note}

@@ -5,19 +5,10 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import ExcerptReader from '../ExcerptReader';
 import { stubBrowser } from '../../monthly-excerpt/__tests__/fixtures';
 
-const exportProps = vi.hoisted(() => ({ last: null as Record<string, unknown> | null }));
-
 vi.mock('@/components/shell/TopBarContext', () => ({
   useTopBar: () => {},
   TopBarActions: () => null,
 }));
-vi.mock('../ExportExcerptsButton', () => ({
-  default: (props: Record<string, unknown>) => {
-    exportProps.last = props;
-    return null;
-  },
-}));
-
 beforeAll(() => stubBrowser(vi.stubGlobal));
 afterEach(cleanup);
 
@@ -159,11 +150,11 @@ describe('발췌집의 책 후기', () => {
     expect(screen.queryByText('나만 보기')).toBeNull();
   });
 
-  it('내보내기 버튼에는 closing을 넘기지 않고 문장 수에도 세지 않는다', () => {
-    const { container } = render(h(ExcerptReader, { ...base, closing }));
-    expect(exportProps.last).toBeTruthy();
-    expect(exportProps.last).not.toHaveProperty('closing');
-    expect(exportProps.last?.quotes).toEqual(base.quotes);
+  it('후기는 문장 수에 세지 않고, 내보내기는 고르는 화면으로 간다', () => {
+    const { container } = render(h(ExcerptReader, { ...base, closing, bookId: 'b1' }));
+    expect(screen.getByRole('link', { name: '이미지로 내보내기' }).getAttribute('href')).toBe(
+      '/books/b1/excerpts/export'
+    );
     expect(colophon(container).textContent).toContain('문장 2');
   });
 });

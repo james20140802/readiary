@@ -1,3 +1,4 @@
+import { invalidBody, readJsonObject } from '@/lib/api/body';
 import { serverError } from '@/lib/api/errors';
 import { unauthorized } from '@/lib/api/auth';
 // /app/api/friends/send/route.ts
@@ -7,7 +8,6 @@ import { NextResponse } from 'next/server';
 
 export async function POST(req: Request) {
   const supabase = await createSupabaseServerClient();
-  const { nickname, tag } = await req.json();
 
   const {
     data: { user },
@@ -15,6 +15,10 @@ export async function POST(req: Request) {
 
   const userId = user?.id;
   if (!userId) return unauthorized();
+
+  const body = await readJsonObject(req);
+  if (!body) return invalidBody();
+  const { nickname, tag } = body;
 
   // Look up the friend's profile by nickname and tag
   const { data: friendProfile, error: lookupError } = await supabase

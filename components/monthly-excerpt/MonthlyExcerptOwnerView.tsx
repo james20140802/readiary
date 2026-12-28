@@ -14,7 +14,6 @@ import { useActionLock } from '@/hooks/useActionLock';
 import { apiFetch, SessionExpiredError } from '@/lib/api/fetch';
 import { NO_PUBLIC_QUOTES, shareImpact } from '@/lib/monthly-excerpt/model';
 import type { MonthlyExcerpt, MonthlyExcerptReactionCounts } from '@/lib/monthly-excerpt/types';
-import MonthlyExcerptExport from './MonthlyExcerptExport';
 import MonthlyExcerptReactions from './MonthlyExcerptReactions';
 import MonthlyExcerptReader from './MonthlyExcerptReader';
 
@@ -44,7 +43,6 @@ export default function MonthlyExcerptOwnerView({
   useTopBar({ title: '달의 발췌집', back: { href: '/excerpts', label: '모아 보기' } });
   const router = useRouter();
   const lock = useActionLock();
-  const [exportOpen, setExportOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
 
@@ -106,14 +104,13 @@ export default function MonthlyExcerptOwnerView({
     <>
       {trackOpen && <TrackOnMount event={{ name: 'monthly_excerpt_opened', owner: 'mine' }} />}
       <TopBarActions>
-        <button
-          type="button"
+        <Link
+          href={`/excerpts/${month}/export`}
           aria-label="이미지로 내보내기"
-          onClick={() => setExportOpen(true)}
           className={ICON_BUTTON}
         >
           <Share size={22} strokeWidth={1.75} aria-hidden />
-        </button>
+        </Link>
       </TopBarActions>
 
       <MonthlyExcerptReader
@@ -137,8 +134,8 @@ export default function MonthlyExcerptOwnerView({
           <div className="w-full">
             {/* 상단 바는 모바일에만 있다. 넓은 화면에서도 내보낼 수 있게 책별 발췌집처럼 버튼을 함께 둔다 */}
             <div className="flex gap-2">
-              <Button size="sm" className="flex-1" onClick={() => setExportOpen(true)}>
-                이미지로 내보내기
+              <Button asChild size="sm" className="flex-1">
+                <Link href={`/excerpts/${month}/export`}>이미지로 내보내기</Link>
               </Button>
               <Button asChild size="sm" variant="secondary" className="flex-1">
                 <Link href={`/excerpts/${month}/compose`}>고치기</Link>
@@ -180,13 +177,6 @@ export default function MonthlyExcerptOwnerView({
             )}
           </div>
         }
-      />
-
-      <MonthlyExcerptExport
-        month={month}
-        items={items}
-        open={exportOpen}
-        onOpenChange={setExportOpen}
       />
 
       <Sheet
