@@ -194,15 +194,21 @@ const MAX_EXCEPTIONS = 5;
 /** 한 오류의 스택 프레임을 몇 개까지 보낼지 */
 const MAX_FRAMES = 50;
 
+/** 영어 축약형(can't, Kim's)의 작은따옴표를 잠시 바꿔 둘 글자 — 따옴표 쌍으로 잘못 묶이지 않게 */
+const APOSTROPHE_HOLD = '\uE000';
+
 /**
- * 오류 메시지에서 이용자가 쓴 글이 섞일 수 있는 부분을 지운다 — 따옴표로 묶인 글(JSON 해석 오류가 입력의 앞부분을
- * 따옴표로 붙인다), 이메일 주소, 인터넷 주소. 그 뒤 앞 300자만 남긴다.
+ * 오류 메시지에서 이용자가 쓴 글이 섞일 수 있는 부분을 지운다 — 따옴표로 묶인 글(길이와 상관없이. JSON 해석 오류가
+ * 입력의 앞부분을 따옴표로 붙인다), 이메일 주소, 인터넷 주소. 그 뒤 앞 300자만 남긴다.
+ * 영어 글자 사이의 작은따옴표(축약형)는 따옴표 쌍으로 보지 않는다.
  */
 export function scrubExceptionMessage(message: unknown): string | undefined {
   if (typeof message !== 'string') return undefined;
   return message
     .replace(/"(?:[^"\\]|\\.)*"/g, '"…"')
-    .replace(/'(?:[^'\\\n]|\\.){20,}'/g, "'…'")
+    .replace(/([A-Za-z])'(?=[A-Za-z])/g, `$1${APOSTROPHE_HOLD}`)
+    .replace(/'(?:[^'\\\n]|\\.)*'/g, "'…'")
+    .replaceAll(APOSTROPHE_HOLD, "'")
     .replace(/[^\s@"'<>()]+@[^\s@"'<>()]+\.[^\s@"'<>()]+/g, '[email]')
     .replace(/\b(?:https?|wss?|blob|data):[^\s"'<>)]*/gi, '[url]')
     .slice(0, EXCEPTION_MESSAGE_MAX);

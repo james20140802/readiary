@@ -831,7 +831,7 @@ describe('scrubCapture — $exception (오류 기록)', () => {
     expect(props.$geoip_disable).toBe(true);
     const [entry] = props.$exception_list as Record<string, unknown>[];
     expect(entry.type).toBe('SyntaxError');
-    expect(entry.value).toBe('Unexpected token \'오\', "…" is not valid JSON at [url] for [email]');
+    expect(entry.value).toBe('Unexpected token \'…\', "…" is not valid JSON at [url] for [email]');
     expect(entry.mechanism).toEqual({ type: 'onerror', handled: false, synthetic: false });
     const frames = (entry.stacktrace as { frames: Record<string, unknown>[] }).frames;
     expect(frames[0]).toEqual({
@@ -846,6 +846,19 @@ describe('scrubCapture — $exception (오류 기록)', () => {
     expect(JSON.stringify(out)).not.toContain('비밀');
     expect(JSON.stringify(out)).not.toContain('밑줄');
     expect(JSON.stringify(out)).not.toContain('nick');
+  });
+
+  it('removes single-quoted text of any length but keeps English contractions', () => {
+    expect(scrubExceptionMessage("Validation failed for '비공개 메모'")).toBe(
+      "Validation failed for '…'"
+    );
+    expect(scrubExceptionMessage("Unknown key 'a'")).toBe("Unknown key '…'");
+    expect(scrubExceptionMessage("Can't find 'x'")).toBe("Can't find '…'");
+    expect(scrubExceptionMessage("Cannot read properties of undefined (reading 'nick')")).toBe(
+      "Cannot read properties of undefined (reading '…')"
+    );
+    expect(scrubExceptionMessage("Book 'Kim's diary' isn't saved")).toBe("Book '…' isn't saved");
+    expect(scrubExceptionMessage("It's fine")).toBe("It's fine");
   });
 
   it('cuts the message to 300 characters', () => {
