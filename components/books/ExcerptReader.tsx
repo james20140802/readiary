@@ -14,7 +14,6 @@ import { quoteTier } from '@/components/entry/quoteTier';
 import { closingDate } from '@/lib/book-closing/model';
 import type { BookClosingText } from '@/lib/book-closing/types';
 import type { QuoteTier } from '@/components/entry/quoteTier';
-import ExportExcerptsButton from './ExportExcerptsButton';
 
 type Quote = { id: string; date: string; quote: string };
 
@@ -24,7 +23,7 @@ interface ExcerptReaderProps {
   quotes: Quote[];
   /** 읽기 기간 계산용 — 인용 없는 기록의 날짜도 포함한 전체 */
   entryDates: string[];
-  /** 책 한 권으로 가는 링크('책 펼치기') */
+  /** 책 한 권('책 펼치기')과 이미지 내보내기로 가는 링크 */
   bookId?: string;
   /** 이 책의 문장 — 표제지에 놓는다. 없으면 표제지는 그대로 */
   coverQuote?: string | null;
@@ -38,7 +37,7 @@ const ICON_BUTTON = 'relative grid h-11 w-11 place-items-center rounded-full tex
 
 /**
  * 발췌집(시안 excerpt.html) — 옮겨 적은 문장이 한 장씩 쌓인 간지 묶음. 한 장의 비율(4:5)은 카드로 내보낼 때와 같다.
- * 묶음을 넘기거나 '한 줄로 펼치기'로 처음부터 차례로 읽는다. 이미지로 내보내기는 예전과 같은 조판으로 찍는다.
+ * 묶음을 넘기거나 '한 줄로 펼치기'로 처음부터 차례로 읽는다. 이미지로 내보내기는 따로 연 화면(/export)에서 문장을 골라 만든다.
  */
 export default function ExcerptReader({
   bookTitle,
@@ -51,23 +50,18 @@ export default function ExcerptReader({
   today: todayProp,
 }: ExcerptReaderProps) {
   useTopBar({ title: '발췌집', back: { href: '/books', label: '책장' } });
-  const [exportOpen, setExportOpen] = useState(false);
   const today = todayProp ?? todayKST();
   const period = formatReadingPeriod(entryDates);
   const has = quotes.length > 0;
+  const exportHref = has && bookId ? `/books/${bookId}/excerpts/export` : null;
 
   return (
     <>
-      {has && (
+      {exportHref && (
         <TopBarActions>
-          <button
-            type="button"
-            aria-label="이미지로 내보내기"
-            onClick={() => setExportOpen(true)}
-            className={ICON_BUTTON}
-          >
+          <Link href={exportHref} aria-label="이미지로 내보내기" className={ICON_BUTTON}>
             <Share size={22} strokeWidth={1.75} aria-hidden />
-          </button>
+          </Link>
         </TopBarActions>
       )}
       <div className="lg:grid lg:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)] lg:items-start lg:gap-[72px]">
@@ -112,9 +106,9 @@ export default function ExcerptReader({
             </p>
           )}
           <div className="mt-[22px] flex gap-2">
-            {has && (
-              <Button size="sm" onClick={() => setExportOpen(true)}>
-                이미지로 내보내기
+            {exportHref && (
+              <Button asChild size="sm">
+                <Link href={exportHref}>이미지로 내보내기</Link>
               </Button>
             )}
             {bookId && (
@@ -156,19 +150,6 @@ export default function ExcerptReader({
           </div>
         </div>
       </div>
-
-      {has && (
-        <ExportExcerptsButton
-          bookTitle={bookTitle}
-          author={author}
-          quotes={quotes}
-          entryDates={entryDates}
-          coverQuote={coverQuote}
-          open={exportOpen}
-          onOpenChange={setExportOpen}
-          hideTrigger
-        />
-      )}
     </>
   );
 }

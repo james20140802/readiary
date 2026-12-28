@@ -61,6 +61,8 @@ describe('ruledFor', () => {
     }
     for (const path of [
       '/excerpts/2026-10/compose',
+      '/excerpts/2026-10/export',
+      '/books/b1/excerpts/export',
       '/books/b1/entry/new',
       '/books/new',
       '/search',

@@ -18,6 +18,8 @@ describe('screenName — 주소의 개인 값을 화면 이름으로 바꾼다',
 
   it('달과 해는 자리 이름으로 둔다', () => {
     expect(screenName('/excerpts/2026-11')).toBe('/excerpts/[month]');
+    expect(screenName('/excerpts/2026-11/export')).toBe('/excerpts/[month]/export');
+    expect(screenName(`/books/${UUID}/excerpts/export`)).toBe('/books/[id]/excerpts/export');
     expect(screenName('/profile/diary/2026')).toBe('/profile/diary/[year]');
   });
 

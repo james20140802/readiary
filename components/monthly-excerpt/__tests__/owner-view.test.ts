@@ -49,6 +49,13 @@ describe('MonthlyExcerptOwnerView', () => {
     );
   });
 
+  it('이미지로 내보내기는 고르는 화면으로 간다', () => {
+    show();
+    expect(screen.getByRole('link', { name: '이미지로 내보내기' }).getAttribute('href')).toBe(
+      '/excerpts/2026-03/export'
+    );
+  });
+
   it('지우기: 확인 문구 뒤 DELETE, 성공하면 모아 보기로', async () => {
     apiFetch.mockResolvedValue(new Response(null, { status: 204 }));
     show();
