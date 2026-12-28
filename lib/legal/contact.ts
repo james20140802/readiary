@@ -14,13 +14,13 @@ export const CURRENT_SUPPORT_EMAIL: string | null = (() => {
 })();
 
 /**
- * TODO(운영자): Readiary 전용 문의 주소 — 아직 정하지 않았다. 정하면 여기에 적는다(예: '…@readiary.net' 형식의 실제 주소).
- * 비어 있는 동안에는 개정 안내에 "주소를 정하면 채울 자리" 표시가 나가므로 이 PR을 머지하지 않는다
- * (lib/legal/__tests__/privacy-2027-01-05.test.ts의 "머지 전 확인" 테스트가 실패한다).
+ * Readiary 전용 문의 주소 — 2026-12-28 운영자가 정했다. `READIARY_SUPPORT_EMAIL_FROM`(1월 12일 0시 KST)부터 쓴다.
+ * 비우면 개정 안내에 채울 자리 표시가 나가므로 비우지 않는다
+ * (lib/legal/__tests__/privacy-2027-01-05.test.ts의 "머지 전 확인" 테스트가 막는다).
  */
-export const READIARY_SUPPORT_EMAIL: string | null = null;
+export const READIARY_SUPPORT_EMAIL: string | null = 'readiary.support@gmail.com';
 
-/** 개정 안내에서 아직 정하지 않은 새 주소 자리 — 머지 전에 `READIARY_SUPPORT_EMAIL`을 채워 없앤다 */
+/** 전용 주소가 비었을 때 개정 안내에 나갈 채울 자리 표시 — 지금은 쓰이지 않는다 */
 export const SUPPORT_EMAIL_PLACEHOLDER = '〔Readiary 전용 주소 — 정하면 채움〕';
 
 /** 전용 주소로 바꾸는 시각 — 처리방침 개정판 시행일(lib/legal/texts.ts `PRIVACY_2027_01_EFFECTIVE`) 0시, KST */

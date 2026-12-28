@@ -6,6 +6,7 @@ import {
   PRIVACY_NOTICE_ANNOUNCED,
   PRIVACY_NOTICE_REVISION,
   PRIVACY_POLICY,
+  TERMS_REVISION,
 } from '@/lib/legal/texts';
 import { PRIVACY_2026_12_29 } from '@/lib/legal/archive';
 import {
@@ -99,10 +100,22 @@ describe('문의 이메일을 Readiary 전용 주소로 바꾼다(제10조)', ()
     expect(article(PRIVACY_POLICY, 10)).toContain('- 연락처: ');
   });
 
-  // 의도적으로 실패한다 — 새 주소를 정해 lib/legal/contact.ts의 READIARY_SUPPORT_EMAIL을 채우기 전에는 머지하지 않는다
+  // lib/legal/contact.ts의 READIARY_SUPPORT_EMAIL이 비면 실패한다 — 채울 자리 표시가 공고에 나가지 않게 막는다
   it('머지 전 확인: Readiary 전용 문의 주소를 채웠다(채울 자리 표시가 공고에 나가지 않는다)', () => {
     expect(READIARY_SUPPORT_EMAIL).toMatch(/^[^\s@]+@[^\s@]+\.[^\s@]+$/);
-    expect(PRIVACY_NOTICE_REVISION.changes.join(' ')).not.toContain(SUPPORT_EMAIL_PLACEHOLDER);
+    for (const changes of [PRIVACY_NOTICE_REVISION.changes, TERMS_REVISION.changes]) {
+      expect(changes.join(' ')).not.toContain(SUPPORT_EMAIL_PLACEHOLDER);
+      expect(changes.join(' ')).toContain(`Readiary 전용 주소 ${READIARY_SUPPORT_EMAIL}로 바꿔요`);
+    }
+  });
+
+  it('1월 12일 0시(KST) 전에는 지금 주소, 그 시각부터 전용 주소를 쓴다(실제 설정값)', () => {
+    const from = Date.parse(READIARY_SUPPORT_EMAIL_FROM);
+    expect(supportEmailAt(from - 1, 'now@example.com')).toBe('now@example.com');
+    expect(supportEmailAt(Date.parse('2027-01-11T23:59:59+09:00'), 'now@example.com')).toBe(
+      'now@example.com'
+    );
+    expect(supportEmailAt(from, 'now@example.com')).toBe('readiary.support@gmail.com');
   });
 });
 
