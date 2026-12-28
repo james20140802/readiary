@@ -65,7 +65,7 @@ Readiary는 **전용 조직**의 프로젝트만 쓴다. 기존 ArcHive 조직(a
 
 ## 오류 기록
 
-2027-01-05 공고한 처리방침 개정으로 **2027-02-04 0시(KST)부터** 브라우저에서 처리하지 못한 오류를 PostHog `$exception`으로 보낸다(공고 30일 — 기본으로 켜지는 수집이 늘어나는 불리한 변경으로 본다).
+2026-12-29 공고한 처리방침 개정으로 **2027-01-28 0시(KST)부터** 브라우저에서 처리하지 못한 오류를 PostHog `$exception`으로 보낸다(공고 30일 — 기본으로 켜지는 수집이 늘어나는 불리한 변경으로 본다).
 
 - 켜는 조건: 이용 분석이 켜져 있고(위의 조건, 끈 독자·추적 방지 신호 포함) 시각이 `ERROR_TRACKING_EFFECTIVE_AT`(`lib/analytics/config.ts`, 코드 상수)을 지났을 때. 환경변수로는 앞당길 수 없다.
 - 무엇을: posthog-js `capture_exceptions`의 처리 안 된 오류(`window.onerror`)와 처리 안 된 Promise 거절만. `console.error`는 받지 않는다. posthog-js 1.460.0 기준.
@@ -73,7 +73,7 @@ Readiary는 **전용 조직**의 프로젝트만 쓴다. 기존 ArcHive 조직(a
 - `before_send`(`scrubCapture`)가 남기는 것: 오류마다 종류(`type`), 메시지(`value` — 따옴표로 묶인 글·이메일·인터넷 주소를 지우고 300자까지), `mechanism`의 처리 여부·종류, 스택 프레임의 파일(빌드 스크립트 `/_next/static/…`만 그대로, 그 밖의 주소는 화면 이름)·함수·줄·칸·`in_app`, 그리고 `$exception_level`. `$exception_steps`와 그 밖의 `$exception_*`, 프레임의 `context_line`·`vars`는 버린다. 화면 주소·기기·IP 같은 공통 속성은 다른 이벤트와 같은 규칙을 거친다.
 - 보관과 탈퇴: 다른 이벤트와 같다(무료 요금제 1년, 탈퇴 때 사람·이벤트 삭제 요청). PostHog 문서 「Events retention」은 오류 이벤트도 같은 보관 기간을 따른다고 적는다.
 - 소스맵은 올리지 않는다. 스택은 빌드된 파일의 줄·칸으로만 보인다. 올리려면 처리방침과 무관하게 운영 판단으로 따로 정한다.
-- 시행일이 바뀌면 `lib/legal/texts.ts`의 `ERROR_TRACKING_PRIVACY_EFFECTIVE`, `PRIVACY_NOTICE_REVISION.noticeUntil`, `lib/analytics/config.ts`의 `ERROR_TRACKING_EFFECTIVE_AT`을 함께 바꾼다(`privacy-2027-01-05.test.ts`가 맞는지 본다).
+- 시행일이 바뀌면 `lib/legal/texts.ts`의 `ERROR_TRACKING_PRIVACY_EFFECTIVE`, `PRIVACY_NOTICE_REVISION.noticeUntil`, `lib/analytics/config.ts`의 `ERROR_TRACKING_EFFECTIVE_AT`을 함께 바꾼다(`privacy-2027-01-05.test.ts`가 맞는지 본다. 파일 이름은 개정판 시행일이다).
 
 ## 운영자 제외
 

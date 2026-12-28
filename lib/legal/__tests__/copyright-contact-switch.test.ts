@@ -15,7 +15,7 @@ import { READIARY_SUPPORT_EMAIL_FROM } from '@/lib/legal/contact';
 
 const ENV = { NEXT_PUBLIC_SUPPORT_EMAIL: 'now@example.com' } as unknown as NodeJS.ProcessEnv;
 
-describe('/copyright 수령인 전자우편 — 다른 화면처럼 1월 12일 0시(KST)부터 전용 주소', () => {
+describe('/copyright 수령인 전자우편 — 다른 화면처럼 2027년 1월 5일 0시(KST)부터 전용 주소', () => {
   const from = Date.parse(READIARY_SUPPORT_EMAIL_FROM);
 
   it('시행 전에는 운영 env의 지금 주소를 보인다', () => {

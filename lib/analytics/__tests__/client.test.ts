@@ -582,12 +582,12 @@ describe('gates', () => {
     expect(typeof options.before_send).toBe('function');
   });
 
-  it('turns on exception autocapture only from the error-tracking effective time (2027-02-04 KST)', async () => {
-    const before = setup({ now: () => Date.parse('2027-02-03T23:59:59+09:00') });
+  it('turns on exception autocapture only from the error-tracking effective time (2027-01-28 KST)', async () => {
+    const before = setup({ now: () => Date.parse('2027-01-27T23:59:59+09:00') });
     await before.client.start(false);
     expect(before.ph.init.mock.calls[0][1]).toMatchObject({ capture_exceptions: false });
 
-    const after = setup({ now: () => Date.parse('2027-02-04T00:00:00+09:00') });
+    const after = setup({ now: () => Date.parse('2027-01-28T00:00:00+09:00') });
     await after.client.start(false);
     expect(after.ph.init.mock.calls[0][1]).toMatchObject({
       capture_exceptions: {
@@ -599,7 +599,7 @@ describe('gates', () => {
   });
 
   it('before_send drops $exception before the effective time even if posthog-js produced one', async () => {
-    let now = Date.parse('2027-02-03T23:59:00+09:00');
+    let now = Date.parse('2027-01-27T23:59:00+09:00');
     const { ph, client } = setup({ now: () => now });
     await client.start(false);
     const beforeSend = ph.init.mock.calls[0][1].before_send as (cr: CaptureResult) => unknown;
@@ -609,7 +609,7 @@ describe('gates', () => {
       properties: { $exception_list: [{ type: 'TypeError', value: 'x' }] },
     };
     expect(beforeSend(cr)).toBeNull();
-    now = Date.parse('2027-02-04T00:00:00+09:00');
+    now = Date.parse('2027-01-28T00:00:00+09:00');
     expect(beforeSend(cr)).not.toBeNull();
   });
 

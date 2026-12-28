@@ -44,20 +44,22 @@ export const ANALYTICS_PRIVACY_EFFECTIVE = '2027년 1월 14일';
 export const ANALYTICS_EFFECTIVE_AT = '2027-01-14T00:00:00+09:00';
 /**
  * 약관 개정 공고일 — 이의 제기(제5조 2항)·신고(제5조 3항)·탈퇴 요청(제8조 1항)을 받는 문의 이메일을
- * Readiary 전용 주소로 바꾼다. 문구는 그대로이고 연락처 값만 바뀐다. 처리방침 개정과 같은 날 공고한다.
- * 이 날 배포돼 화면에 실려야 공고한 것이 된다 — 그 전에 머지하지 않는다. 배포가 늦어지면 아래 시행일,
+ * Readiary 전용 주소로 바꾼다. 문구는 그대로이고 연락처 값만 바뀐다. 처리방침 개정, 백업 공고와 같은 날 공고한다.
+ * 12월 22일 공고한 판이 시행되는 날이라 두 개정 안내가 겹치지 않는다.
+ * 이 날 배포돼 화면에 실려야 공고한 것이 된다 — 그 전에 배포하지 않는다. 배포가 늦어지면 아래 시행일,
  * `TERMS_REVISION.noticeUntil`, lib/legal/contact.ts `READIARY_SUPPORT_EMAIL_FROM`을 함께 미룬다.
  * 지난 판(2026년 12월 22일 공고, 12월 29일 시행)은 lib/legal/archive.ts의 `TERMS_2026_12_29`에 있다.
  */
-export const TERMS_NOTICE_ANNOUNCED = '2027년 1월 5일';
+export const TERMS_NOTICE_ANNOUNCED = '2026년 12월 29일';
 /**
  * 이용 약관 개정판 시행일 — 공고 뒤 7일(약관 제10조). 연락처만 바뀌어 회원에게 불리한 변경으로 보지 않는다.
  * 저작권 신고 폼을 여는 시각(lib/legal/copyrightReport.ts)은 지난 판의 시행일(12월 29일)에 고정돼 있어 이 값을 쓰지 않는다.
  */
-export const TERMS_EFFECTIVE = '2027년 1월 12일';
+export const TERMS_EFFECTIVE = '2027년 1월 5일';
 /**
  * 처리방침 개정 공고일 — 문의 이메일을 Readiary 전용 주소로 바꾸고(제10조), 계정별 요청 횟수(제1조 제6호, 제3조 제9항)와
- * PostHog 오류 기록(제1조 제6호 등)을 더한다. 이 날 배포돼 화면에 실려야 공고한 것이 된다 — 그 전에 머지하지 않는다.
+ * PostHog 오류 기록(제1조 제6호 등)을 더한다. 데이터베이스 백업(제5조 제9호 등) 공고와 같은 날 함께 공고한다.
+ * 이 날 배포돼 화면에 실려야 공고한 것이 된다 — 그 전에 배포하지 않는다.
  * 배포가 늦어지면 아래 두 시행일(한글·ISO), `PRIVACY_NOTICE_REVISION.noticeUntil`,
  * lib/legal/contact.ts `READIARY_SUPPORT_EMAIL_FROM`, lib/analytics/config.ts `ERROR_TRACKING_EFFECTIVE_AT`을 함께 미룬다.
  * 12월 22일 공고한 판(12월 29일 시행, 백업 부분은 1월 5일 시행)은 lib/legal/archive.ts의 `PRIVACY_2026_12_29`에 있다.
@@ -67,14 +69,14 @@ export const PRIVACY_NOTICE_ANNOUNCED = TERMS_NOTICE_ANNOUNCED;
  * 지금 공개 처리방침 판의 시행일 — 공고 뒤 7일(방침 제11조). 문의 주소 변경은 이용자에게 불리하지 않고,
  * 요청 횟수는 이미 밝힌 "부정 이용 방지"(제2조 제1호) 목적 안에서 이미 저장하는 계정 식별자에 붙는 횟수만
  * 이틀 안에 지우는 정보라 7일로 본다(이 판단은 PR 설명에 근거와 함께 남긴다).
- * 오류 기록 부분만 부칙으로 공고 뒤 30일에 시행한다. (이용 분석은 1월 14일, 백업은 1월 5일에 시행된다)
+ * 백업 부분도 같은 날(1월 5일) 시행한다. 오류 기록 부분만 부칙으로 공고 뒤 30일에 시행한다. (이용 분석은 1월 14일)
  */
 export const PRIVACY_EFFECTIVE = TERMS_EFFECTIVE;
 /**
  * 오류 기록(PostHog) 부분의 시행일 — 공고 뒤 30일(방침 제11조). 기본으로 켜지는 수집이 새로 늘어나 불리한 변경으로 본다.
  * 시각은 lib/analytics/config.ts의 `ERROR_TRACKING_EFFECTIVE_AT`이다(브라우저 번들에 본문을 싣지 않으려고 거기 둔다).
  */
-export const ERROR_TRACKING_PRIVACY_EFFECTIVE = '2027년 2월 4일';
+export const ERROR_TRACKING_PRIVACY_EFFECTIVE = '2027년 1월 28일';
 /**
  * 데이터베이스 백업(제3조 제1항의 백업 사본, 제5조 제9호) 부분의 공고일 — 12월 22일 공고한 개정과 따로 공고하고 부칙에 한 줄로 적는다.
  * 이 날 배포돼 화면에 실려야 공고한 것이 된다. 배포가 늦어지면 아래 시행일·시각과 워크플로의 시작일을 함께 미룬다.
@@ -138,34 +140,35 @@ const CURRENT_CONTACT = describeSupportContact(CURRENT_SUPPORT_EMAIL);
 const NEXT_SUPPORT_EMAIL_LABEL = READIARY_SUPPORT_EMAIL ?? SUPPORT_EMAIL_PLACEHOLDER;
 
 /**
- * 처리방침 개정 안내 — /privacy 위의 상자가 쓴다. 12월 15일 공고한 이용 분석(PostHog)이 아직 시행 전이라
- * 그 안내를 함께 싣고, 오류 기록 시행일 하루가 끝날 때까지 보인다. 오늘 화면 안내는 `PRIVACY_REVISION`을 그대로 쓴다.
- * 12월 29일 공고한 백업 안내는 이 판을 공고하는 날(1월 5일) 시행되므로 싣지 않는다(지난 판 부칙에 남는다).
+ * 처리방침 개정 안내 — /privacy 위의 상자가 쓴다. 같은 날 공고하는 백업(1월 5일 시행)과, 12월 15일 공고한
+ * 이용 분석(PostHog, 1월 14일 시행)이 아직 시행 전이라 그 안내를 함께 싣고, 오류 기록 시행일 하루가 끝날 때까지 보인다.
+ * 오늘 화면 안내는 `PRIVACY_REVISION`을 그대로 쓴다.
  */
 export const PRIVACY_NOTICE_REVISION = {
-  id: '2027-01-05',
+  id: '2026-12-29',
   announced: PRIVACY_NOTICE_ANNOUNCED,
   effective: PRIVACY_EFFECTIVE,
   /** 오류 기록 부분의 시행일 */
   laterEffective: ERROR_TRACKING_PRIVACY_EFFECTIVE,
-  /** 오류 기록 시행일(2월 4일) 다음 날 0시, KST */
-  noticeUntil: '2027-02-05T00:00:00+09:00',
+  /** 오류 기록 시행일(1월 28일) 다음 날 0시, KST */
+  noticeUntil: '2027-01-29T00:00:00+09:00',
   changes: [
     `${PRIVACY_EFFECTIVE}부터 문의·개인정보 요청을 받는 이메일을 Readiary 전용 주소 ${NEXT_SUPPORT_EMAIL_LABEL}로 바꿔요(제10조). 그 전까지는 지금 주소(${CURRENT_CONTACT})로 받아요.`,
     '한 계정이 짧은 시간에 요청을 쏟아 내지 못하도록 책 검색, 친구 찾기, 좋아요·댓글, 문장 토론의 발제·답·답글·신고마다 요청 횟수를 세요. 검색어나 누구의 기록에 남겼는지는 남기지 않고, 늦어도 이틀 안에 지워요(제1조 제6호, 제3조 제9항).',
     `${ERROR_TRACKING_PRIVACY_EFFECTIVE}부터 화면에서 오류가 나면 오류의 종류·메시지와 오류가 난 코드 위치를 이용 분석과 같은 무작위 식별자로 PostHog(서버는 독일)에 보내요. 메시지 속 따옴표 안의 글, 이메일, 인터넷 주소는 지우고 보내요(제1조 제6호, 제5조 제8호).`,
     '오류 기록도 설정의 "이용 분석 보내지 않기"로 함께 끌 수 있고, 꺼도 이용에 제한이 없어요.',
+    `${DB_BACKUP_PRIVACY_EFFECTIVE}부터 기록을 잃지 않도록 하루 한 번 데이터베이스를 백업해 암호화한 뒤 GitHub(미국)에 7일 보관해요(제3조 제1항, 제5조 제9호. ${DB_BACKUP_PRIVACY_ANNOUNCED} 공고).`,
     `${ANALYTICS_PRIVACY_ANNOUNCED} 공고한 대로 ${ANALYTICS_PRIVACY_EFFECTIVE}부터 이용 분석(PostHog)을 시작해요. 설정의 "이용 분석 보내지 않기"로 끌 수 있어요.`,
   ],
 } as const;
 
 /** 약관 개정 안내 — /terms 위의 상자가 쓴다. 시행일 하루가 끝나면 접는다 */
 export const TERMS_REVISION = {
-  id: '2027-01-05',
+  id: '2026-12-29',
   announced: TERMS_NOTICE_ANNOUNCED,
   effective: TERMS_EFFECTIVE,
-  /** 시행일(1월 12일) 다음 날 0시, KST */
-  noticeUntil: '2027-01-13T00:00:00+09:00',
+  /** 시행일(1월 5일) 다음 날 0시, KST */
+  noticeUntil: '2027-01-06T00:00:00+09:00',
   changes: [
     `${TERMS_EFFECTIVE}부터 이의 제기(제5조 제2항), 콘텐츠 신고(제5조 제3항), 계정 삭제 요청(제8조 제1항)을 받는 이메일을 Readiary 전용 주소 ${NEXT_SUPPORT_EMAIL_LABEL}로 바꿔요. 그 전까지는 지금 주소(${CURRENT_CONTACT})로 받아요. 다른 내용은 바뀌지 않아요.`,
   ],
@@ -373,4 +376,5 @@ Google 계정 로그인으로 받은 정보의 이용과 다른 앱으로의 전
 부칙
 이 개정 방침은 ${PRIVACY_NOTICE_ANNOUNCED} 공고하며 ${PRIVACY_EFFECTIVE}부터 시행합니다. (최초 시행 ${LEGAL_FIRST_EFFECTIVE})
 이용 분석(PostHog)에 관한 내용(제1조 제6호의 이용 분석, 제3조 제7항, 제5조 제8호, 제7조 제2항·제3항의 이용 분석 부분)은 ${ANALYTICS_PRIVACY_ANNOUNCED} 공고하였으며 ${ANALYTICS_PRIVACY_EFFECTIVE}부터 시행합니다. 그 전에는 이용 분석 정보를 수집하지 않습니다.
+데이터베이스 백업에 관한 내용(제3조 제1항의 데이터베이스 백업 사본 부분, 제5조 제9호와 같은 조의 이전 거부 문단 중 9호 부분)은 ${DB_BACKUP_PRIVACY_ANNOUNCED} 공고하며 ${DB_BACKUP_PRIVACY_EFFECTIVE}부터 시행합니다. 그 전에는 이 백업을 만들지 않습니다.
 오류 기록에 관한 내용(제1조 제6호의 오류 기록, 제2조의 오류 기록 부분, 제3조 제7항·제5조 제8호·제7조 제2항·제3항의 오류 기록 부분)은 ${PRIVACY_NOTICE_ANNOUNCED} 공고하며 ${ERROR_TRACKING_PRIVACY_EFFECTIVE}부터 시행합니다. 그 전에는 오류 기록을 PostHog로 보내지 않습니다.`;

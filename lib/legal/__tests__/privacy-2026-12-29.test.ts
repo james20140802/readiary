@@ -31,7 +31,7 @@ describe('처리방침 개정(2026-12-22 공고, 12월 29일 시행) — 저작�
   it('제3조: 신고 폼 안내와 같은 보관 기간(처리 끝난 날부터 1년)을 적는다', () => {
     const art3 = article(PRIVACY_POLICY, 3);
     expect(art3).toContain('처리(재개 요구 기간과 재개 절차를 포함)가 끝난 날부터 1년');
-    // 2027년 1월 5일 공고판에서 요청 횟수(제9항)가 들어와 파기는 제10항이 됐다
+    // 2026년 12월 29일 공고판(1월 5일 시행)에서 요청 횟수(제9항)가 들어와 파기는 제10항이 됐다
     expect(art3).toContain('10. 파기는');
     expect(article(PRIVACY_2026_12_29, 3)).toContain('9. 파기는');
   });
@@ -65,7 +65,7 @@ describe('처리방침 개정(2026-12-22 공고, 12월 29일 시행) — 저작�
     expect(PRIVACY_2026_12_22).not.toMatch(/\$\{(?!CONTACT)/);
   });
 
-  it('신고 폼은 이 개정판이 시행된 날(12월 29일) 0시(KST)에 연다 — 1월 12일 개정판 시행일로 밀리지 않는다', () => {
+  it('신고 폼은 이 개정판이 시행된 날(12월 29일) 0시(KST)에 연다 — 1월 5일 개정판 시행일로 밀리지 않는다', () => {
     expect(REPORT_FORM_OPENS_LABEL).toBe('2026년 12월 29일');
     expect(Date.parse(REPORT_FORM_OPENS_AT)).toBe(kstMidnight('2026년 12월 29일'));
     expect(PRIVACY_2026_12_29).toContain(`${REPORT_FORM_OPENS_LABEL}부터 시행합니다`);

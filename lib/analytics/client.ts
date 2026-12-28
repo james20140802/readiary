@@ -441,7 +441,7 @@ export function createAnalyticsClient(deps: AnalyticsDeps): AnalyticsClient {
           enable_heatmaps: false,
           capture_heatmaps: false,
           capture_performance: false,
-          // 오류 기록은 처리방침의 오류 기록 시행일(2027-02-04 KST)부터만 — 처리 안 된 오류와 Promise 거절만, 콘솔 오류는 받지 않는다.
+          // 오류 기록은 처리방침의 오류 기록 시행일(2027-01-28 KST)부터만 — 처리 안 된 오류와 Promise 거절만, 콘솔 오류는 받지 않는다.
           // 시행일 전에 연 화면은 새로 불러올 때까지 켜지지 않고, 그 뒤에 연 화면도 before_send가 한 번 더 시각을 확인한다
           capture_exceptions: errorTrackingActive(deps.now())
             ? {

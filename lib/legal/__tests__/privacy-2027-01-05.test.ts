@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ANALYTICS_EFFECTIVE_AT,
   ANALYTICS_PRIVACY_EFFECTIVE,
+  DB_BACKUP_PRIVACY_ANNOUNCED,
+  DB_BACKUP_PRIVACY_EFFECTIVE,
+  DB_BACKUP_START_AT,
   ERROR_TRACKING_PRIVACY_EFFECTIVE,
   PRIVACY_EFFECTIVE,
   PRIVACY_NOTICE_ANNOUNCED,
@@ -19,6 +23,7 @@ import {
 } from '@/lib/legal/contact';
 import { ERROR_TRACKING_EFFECTIVE_AT } from '@/lib/analytics/config';
 import { privacyRevisionVisible } from '@/lib/legal/revision';
+import { REPORT_FORM_OPENS_AT } from '@/lib/legal/copyrightReport';
 
 const DAY = 86_400_000;
 
@@ -31,9 +36,11 @@ function kstMidnight(label: string): number {
   return Date.parse(`${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}T00:00:00+09:00`);
 }
 
-describe('처리방침 개정(2027-01-05 공고) — 날짜(방침 제11조)', () => {
+describe('처리방침 개정(2026-12-29 공고, 2027-01-05 시행) — 날짜(방침 제11조)', () => {
   it('문의 주소·요청 횟수는 공고 7일 뒤, 오류 기록은 공고 30일 뒤 시행한다', () => {
-    expect(PRIVACY_NOTICE_ANNOUNCED).toBe('2027년 1월 5일');
+    expect(PRIVACY_NOTICE_ANNOUNCED).toBe('2026년 12월 29일');
+    expect(PRIVACY_EFFECTIVE).toBe('2027년 1월 5일');
+    expect(ERROR_TRACKING_PRIVACY_EFFECTIVE).toBe('2027년 1월 28일');
     expect(kstMidnight(PRIVACY_EFFECTIVE) - kstMidnight(PRIVACY_NOTICE_ANNOUNCED)).toBe(7 * DAY);
     expect(
       kstMidnight(ERROR_TRACKING_PRIVACY_EFFECTIVE) - kstMidnight(PRIVACY_NOTICE_ANNOUNCED)
@@ -47,7 +54,20 @@ describe('처리방침 개정(2027-01-05 공고) — 날짜(방침 제11조)', (
     );
   });
 
-  it('부칙이 이번 공고일·시행일과 오류 기록 시행일을 밝히고, 아직 시행 전인 이용 분석 줄을 남긴다', () => {
+  it('백업(PR #201)과 같은 날 공고하고, 백업도 이 판과 같은 날 시행한다', () => {
+    expect(PRIVACY_NOTICE_ANNOUNCED).toBe(DB_BACKUP_PRIVACY_ANNOUNCED);
+    expect(PRIVACY_EFFECTIVE).toBe(DB_BACKUP_PRIVACY_EFFECTIVE);
+    // 비공개 백업 저장소가 글자 그대로 대조하는 줄 — 이 개정으로 바뀌지 않는다
+    expect(DB_BACKUP_START_AT).toBe('2027-01-05T00:00:00+09:00');
+  });
+
+  it('지금 시행일을 따라 밀리면 안 되는 시각은 그대로다(신고 폼 12월 29일, 이용 분석 1월 14일)', () => {
+    expect(REPORT_FORM_OPENS_AT).toBe('2026-12-29T00:00:00+09:00');
+    expect(ANALYTICS_PRIVACY_EFFECTIVE).toBe('2027년 1월 14일');
+    expect(ANALYTICS_EFFECTIVE_AT).toBe('2027-01-14T00:00:00+09:00');
+  });
+
+  it('부칙이 이번 공고일·시행일, 백업과 오류 기록 시행일을 밝히고, 아직 시행 전인 이용 분석 줄을 남긴다', () => {
     const tail = PRIVACY_POLICY.split('부칙\n')[1];
     expect(tail).toContain(
       `${PRIVACY_NOTICE_ANNOUNCED} 공고하며 ${PRIVACY_EFFECTIVE}부터 시행합니다`
@@ -56,17 +76,26 @@ describe('처리방침 개정(2027-01-05 공고) — 날짜(방침 제11조)', (
       `${PRIVACY_NOTICE_ANNOUNCED} 공고하며 ${ERROR_TRACKING_PRIVACY_EFFECTIVE}부터 시행합니다. 그 전에는 오류 기록을 PostHog로 보내지 않습니다.`
     );
     expect(tail).toContain(`${ANALYTICS_PRIVACY_EFFECTIVE}부터 시행합니다`);
-    // 백업 부분은 이 판을 공고하는 날 시행되어 지난 판(12월 29일 시행)의 부칙에만 남는다
-    expect(tail).not.toContain('백업');
+    // 백업 부분은 같은 날 공고·시행하지만 부칙에 따로 남긴다(PR #201과 같은 글자)
+    expect(tail).toContain(
+      `데이터베이스 백업에 관한 내용(제3조 제1항의 데이터베이스 백업 사본 부분, 제5조 제9호와 같은 조의 이전 거부 문단 중 9호 부분)은 ${DB_BACKUP_PRIVACY_ANNOUNCED} 공고하며 ${DB_BACKUP_PRIVACY_EFFECTIVE}부터 시행합니다. 그 전에는 이 백업을 만들지 않습니다.`
+    );
     expect(PRIVACY_POLICY).not.toContain('${');
+  });
+
+  it('/privacy 개정 안내에 백업 항목이 공고일·시행일과 함께 실린다', () => {
+    const line = PRIVACY_NOTICE_REVISION.changes.find((c) => c.includes('제5조 제9호'))!;
+    expect(line).toContain(`${DB_BACKUP_PRIVACY_EFFECTIVE}부터`);
+    expect(line).toContain(`${DB_BACKUP_PRIVACY_ANNOUNCED} 공고`);
+    expect(PRIVACY_NOTICE_REVISION.id).toBe('2026-12-29');
   });
 
   it('/privacy 개정 안내는 오류 기록 시행일 하루가 끝날 때까지 보인다', () => {
     expect(Date.parse(PRIVACY_NOTICE_REVISION.noticeUntil)).toBe(
       kstMidnight(ERROR_TRACKING_PRIVACY_EFFECTIVE) + DAY
     );
-    expect(privacyRevisionVisible(Date.parse('2027-02-04T23:59:00+09:00'))).toBe(true);
-    expect(privacyRevisionVisible(Date.parse('2027-02-05T00:00:00+09:00'))).toBe(false);
+    expect(privacyRevisionVisible(Date.parse('2027-01-28T23:59:00+09:00'))).toBe(true);
+    expect(privacyRevisionVisible(Date.parse('2027-01-29T00:00:00+09:00'))).toBe(false);
     expect(PRIVACY_NOTICE_REVISION.changes.join(' ')).toContain(ANALYTICS_PRIVACY_EFFECTIVE);
   });
 
@@ -109,10 +138,10 @@ describe('문의 이메일을 Readiary 전용 주소로 바꾼다(제10조)', ()
     }
   });
 
-  it('1월 12일 0시(KST) 전에는 지금 주소, 그 시각부터 전용 주소를 쓴다(실제 설정값)', () => {
+  it('2027년 1월 5일 0시(KST) 전에는 지금 주소, 그 시각부터 전용 주소를 쓴다(실제 설정값)', () => {
     const from = Date.parse(READIARY_SUPPORT_EMAIL_FROM);
     expect(supportEmailAt(from - 1, 'now@example.com')).toBe('now@example.com');
-    expect(supportEmailAt(Date.parse('2027-01-11T23:59:59+09:00'), 'now@example.com')).toBe(
+    expect(supportEmailAt(Date.parse('2027-01-04T23:59:59+09:00'), 'now@example.com')).toBe(
       'now@example.com'
     );
     expect(supportEmailAt(from, 'now@example.com')).toBe('readiary.support@gmail.com');

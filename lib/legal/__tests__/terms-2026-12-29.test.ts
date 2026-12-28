@@ -37,7 +37,7 @@ describe('약관 개정(2026-12-22 공고, 12월 29일 시행) — 제재 전 �
       '2026년 12월 29일부터 적용됩니다. (최초 시행 2025년 7월 25일, 이번 개정 공고 2026년 12월 22일)'
     );
     expect(TERMS_2026_12_29).not.toMatch(/\$\{(?!CONTACT)/);
-    // 1월 12일 판은 연락처만 바뀌므로 제5·6조 문구는 지난 판과 같다
+    // 1월 5일 판은 연락처만 바뀌므로 제5·6조 문구는 지난 판과 같다
     expect(termsArticle(TERMS_OF_SERVICE, 5)).toBe(termsArticle(TERMS_2026_12_29, 5));
     expect(termsArticle(TERMS_OF_SERVICE, 6)).toBe(termsArticle(TERMS_2026_12_29, 6));
   });

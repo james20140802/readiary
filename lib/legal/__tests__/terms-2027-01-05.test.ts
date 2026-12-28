@@ -25,9 +25,10 @@ function kstMidnight(label: string): number {
   return Date.parse(`${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}T00:00:00+09:00`);
 }
 
-describe('약관 개정(2027-01-05 공고, 1월 12일 시행) — 문의 이메일만 바뀐다', () => {
+describe('약관 개정(2026-12-29 공고, 2027년 1월 5일 시행) — 문의 이메일만 바뀐다', () => {
   it('처리방침과 같은 날 공고하고, 공고 7일 뒤 같은 날 시행한다(약관 제10조)', () => {
-    expect(TERMS_NOTICE_ANNOUNCED).toBe('2027년 1월 5일');
+    expect(TERMS_NOTICE_ANNOUNCED).toBe('2026년 12월 29일');
+    expect(TERMS_EFFECTIVE).toBe('2027년 1월 5일');
     expect(TERMS_NOTICE_ANNOUNCED).toBe(PRIVACY_NOTICE_ANNOUNCED);
     expect(TERMS_EFFECTIVE).toBe(PRIVACY_EFFECTIVE);
     expect(kstMidnight(TERMS_EFFECTIVE) - kstMidnight(TERMS_NOTICE_ANNOUNCED)).toBe(7 * DAY);
@@ -51,6 +52,7 @@ describe('약관 개정(2027-01-05 공고, 1월 12일 시행) — 문의 이메�
   it('개정 안내는 연락처가 쓰이는 세 곳, 바뀌는 날, 새 주소 자리, 지금 주소를 알린다', () => {
     expect(TERMS_REVISION.announced).toBe(TERMS_NOTICE_ANNOUNCED);
     expect(TERMS_REVISION.effective).toBe(TERMS_EFFECTIVE);
+    expect(TERMS_REVISION.id).toBe('2026-12-29');
     expect(TERMS_REVISION.changes).toHaveLength(1);
     const [line] = TERMS_REVISION.changes;
     for (const part of ['제5조 제2항', '제5조 제3항', '제8조 제1항', `${TERMS_EFFECTIVE}부터`]) {
@@ -62,9 +64,9 @@ describe('약관 개정(2027-01-05 공고, 1월 12일 시행) — 문의 이메�
 
   it('/terms 개정 안내는 시행일 하루가 끝날 때까지만 보인다', () => {
     expect(Date.parse(TERMS_REVISION.noticeUntil)).toBe(kstMidnight(TERMS_EFFECTIVE) + DAY);
-    expect(termsRevisionVisible(Date.parse('2027-01-05T09:00:00+09:00'))).toBe(true);
-    expect(termsRevisionVisible(Date.parse('2027-01-12T23:59:00+09:00'))).toBe(true);
-    expect(termsRevisionVisible(Date.parse('2027-01-13T00:00:00+09:00'))).toBe(false);
+    expect(termsRevisionVisible(Date.parse('2026-12-29T09:00:00+09:00'))).toBe(true);
+    expect(termsRevisionVisible(Date.parse('2027-01-05T23:59:00+09:00'))).toBe(true);
+    expect(termsRevisionVisible(Date.parse('2027-01-06T00:00:00+09:00'))).toBe(false);
   });
 
   it('지금 약관 시행일을 따라 밀리면 안 되는 시각은 그대로다(신고 폼 12월 29일)', () => {

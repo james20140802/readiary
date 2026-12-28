@@ -33,7 +33,7 @@ function env(value: string | undefined): string | null {
 
 /**
  * 수령인 — 개인정보 보호책임자와 같은 운영자다(처리방침 제10조).
- * 전자우편은 다른 화면과 같은 문의 주소다 — 2027년 1월 12일 0시(KST)부터 Readiary 전용 주소(lib/legal/contact.ts).
+ * 전자우편은 다른 화면과 같은 문의 주소다 — 2027년 1월 5일 0시(KST)부터 Readiary 전용 주소(lib/legal/contact.ts).
  * 그 전이거나 전용 주소가 비어 있으면 지금 주소(`NEXT_PUBLIC_SUPPORT_EMAIL`)를 쓴다.
  */
 export function copyrightAgent(
