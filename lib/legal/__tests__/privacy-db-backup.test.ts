@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -18,9 +18,7 @@ function kstMidnight(label: string): number {
   return Date.parse(`${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}T00:00:00+09:00`);
 }
 
-const workflow = readFileSync(join(process.cwd(), '.github/workflows/db-backup.yml'), 'utf8');
-
-describe('데이터베이스 백업 — 처리방침과 워크플로가 같은 것을 말한다', () => {
+describe('데이터베이스 백업 — 처리방침이 백업의 내용과 시작일을 밝힌다', () => {
   it('제5조 제9호: GitHub에 암호화해 7일 보관한다고 적는다', () => {
     const art5 = article(PRIVACY_POLICY, 5);
     expect(art5).toContain('9. GitHub, Inc.(미국');
@@ -52,15 +50,19 @@ describe('데이터베이스 백업 — 처리방침과 워크플로가 같은 �
     );
   });
 
-  it('백업은 백업 부분의 시행일 0시(KST)에 시작하고, 워크플로의 시작 시각도 같다', () => {
+  it('백업은 백업 부분의 시행일 0시(KST)에 시작한다', () => {
     expect(Date.parse(DB_BACKUP_START_AT)).toBe(kstMidnight(DB_BACKUP_PRIVACY_EFFECTIVE));
-    expect(workflow).toContain(`BACKUP_START_AT: '${DB_BACKUP_START_AT}'`);
   });
 
-  it('워크플로는 암호화한 파일만 7일 보관한다', () => {
-    expect(workflow).toContain('retention-days: 7');
-    expect(workflow).toMatch(/path: .*\*\.age/);
-    expect(workflow).toContain('age -r "$RECIPIENT"');
-    expect(workflow).toContain('shred -u');
+  it('비공개 백업 저장소의 워크플로가 대조하는 줄이 그대로 있다', () => {
+    const texts = readFileSync(join(process.cwd(), 'lib/legal/texts.ts'), 'utf8');
+    expect(texts).toContain(`export const DB_BACKUP_START_AT = '${DB_BACKUP_START_AT}';`);
+  });
+
+  it('공개 저장소인 여기에는 DB를 내려받는 워크플로를 두지 않는다', () => {
+    const dir = join(process.cwd(), '.github/workflows');
+    for (const file of readdirSync(dir)) {
+      expect(readFileSync(join(dir, file), 'utf8'), file).not.toContain('SUPABASE_DB_URL');
+    }
   });
 });

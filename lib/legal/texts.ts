@@ -68,7 +68,9 @@ export const DB_BACKUP_PRIVACY_ANNOUNCED = '2026년 12월 29일';
 /** 백업 부분의 시행일 — 공고 뒤 7일(방침 제11조) */
 export const DB_BACKUP_PRIVACY_EFFECTIVE = '2027년 1월 5일';
 /**
- * 위 시행일의 시각 — 백업 워크플로(.github/workflows/db-backup.yml)는 이 시각 전에는 아무것도 내려받지 않는다.
+ * 위 시행일의 시각 — 백업 워크플로(비공개 저장소 readiary-db-backup)는 이 시각 전에는 아무것도 내려받지 않는다.
+ * 워크플로가 main의 이 줄을 글자 그대로 읽어 자기 시작일과 대조하고, 없거나 다르면 백업하지 않고 실패한다.
+ * 이름이나 형식을 바꾸면 워크플로도 함께 고친다.
  */
 export const DB_BACKUP_START_AT = '2027-01-05T00:00:00+09:00';
 /**
