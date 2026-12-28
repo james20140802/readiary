@@ -58,6 +58,10 @@ begin
   if v_burst_max is null then raise exception 'unknown_rate_limit_action'; end if;
   if v_user is null then return 'ok'; end if;
 
+  -- 같은 사람·같은 행동의 세기를 한 줄로 세운다. 그래야 마지막 남은 10분 한도를 두 요청이 다툴 때
+  -- 진 쪽이 하루 횟수만 올리고 거절되는 일이 없다(책 검색·친구 찾기는 거절도 그대로 커밋된다).
+  perform pg_advisory_xact_lock(hashtextextended(v_user::text || ':' || p_action, 0));
+
   -- 이 사람의 지난 창, 그리고 누구의 것이든 이틀 지난 행을 지운다.
   delete from public.rate_limit_counts c
   where c.window_start < v_now - interval '2 days'
@@ -73,7 +77,7 @@ begin
   where c.user_id = v_user and c.action = p_action and c.window_kind = 'burst' and c.window_start = v_burst;
   if coalesce(v_count, 0) >= v_burst_max then return 'burst'; end if;
 
-  -- 위의 확인과 동시에 들어온 요청이 있어도 조건부 증가가 한도를 지킨다.
+  -- 잠금 아래라 위 확인이 정확하지만, 조건부 증가로 한도를 한 번 더 지킨다.
   v_count := null;
   insert into public.rate_limit_counts as c (user_id, action, window_kind, window_start, count)
   values (v_user, p_action, 'daily', v_day, 1)
