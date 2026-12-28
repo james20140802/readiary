@@ -11,7 +11,7 @@
  * 제44조 문언(상시 표시)에는 못 미친다 — 주소를 마련하면 `address`에 넣는다.
  */
 
-import { SUPPORT_EMAIL } from './contact';
+import { CURRENT_SUPPORT_EMAIL, supportEmailAt } from './contact';
 
 /** 처음 게시한 날 — 공고 기간이 필요한 약관과 달리, 수령인 공지는 게시한 날부터 효력이 있다 */
 export const COPYRIGHT_NOTICE_POSTED = '2026년 12월 20일';
@@ -31,12 +31,19 @@ function env(value: string | undefined): string | null {
   return trimmed ? trimmed : null;
 }
 
-/** 수령인 — 개인정보 보호책임자와 같은 운영자다(처리방침 제10조) */
-export function copyrightAgent(source: NodeJS.ProcessEnv = process.env): CopyrightAgent {
+/**
+ * 수령인 — 개인정보 보호책임자와 같은 운영자다(처리방침 제10조).
+ * 전자우편은 다른 화면과 같은 문의 주소다 — 2027년 1월 5일 0시(KST)부터 Readiary 전용 주소(lib/legal/contact.ts).
+ * 그 전이거나 전용 주소가 비어 있으면 지금 주소(`NEXT_PUBLIC_SUPPORT_EMAIL`)를 쓴다.
+ */
+export function copyrightAgent(
+  source: NodeJS.ProcessEnv = process.env,
+  now: number = Date.now()
+): CopyrightAgent {
   return {
     name: '김상협',
     department: 'Readiary 운영자',
-    email: env(source.NEXT_PUBLIC_SUPPORT_EMAIL) ?? SUPPORT_EMAIL,
+    email: supportEmailAt(now, env(source.NEXT_PUBLIC_SUPPORT_EMAIL) ?? CURRENT_SUPPORT_EMAIL),
     phone: env(source.NEXT_PUBLIC_COPYRIGHT_AGENT_PHONE),
     fax: env(source.NEXT_PUBLIC_COPYRIGHT_AGENT_FAX),
     address: null,

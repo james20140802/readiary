@@ -1,6 +1,6 @@
 import type { CaptureResult, PostHogConfig, Properties } from 'posthog-js';
 import { createSupabaseClient } from '@/lib/supabase/client';
-import { analyticsClientConfig } from './config';
+import { analyticsClientConfig, errorTrackingActive } from './config';
 import type { BrowserEvent } from './events';
 import { entryVia, pickUtm, referrerDomain, screenName, scrubUrl } from './normalize';
 
@@ -187,17 +187,138 @@ function scrubProps(props: Properties | undefined, selfHost: string): Properties
   return out;
 }
 
+/** 오류 메시지에서 남기는 최대 길이 — 처리방침 제1조 제6호의 "앞 300자" */
+export const EXCEPTION_MESSAGE_MAX = 300;
+/** 한 오류에 딸린 원인·묶음 오류를 몇 개까지 보낼지 */
+const MAX_EXCEPTIONS = 5;
+/** 한 오류의 스택 프레임을 몇 개까지 보낼지 */
+const MAX_FRAMES = 50;
+
+/** 영어 축약형(can't, Kim's)의 작은따옴표를 잠시 바꿔 둘 글자 — 따옴표 쌍으로 잘못 묶이지 않게 */
+const APOSTROPHE_HOLD = '\uE000';
+
+/**
+ * 첫 따옴표부터 마지막 따옴표까지를 한꺼번에 지운다. JSON 해석 오류는 입력의 앞부분을 따옴표 안에 그대로 붙여서
+ * (`"a "secret" b" is not valid JSON`) 안쪽 따옴표로는 글의 경계를 알 수 없다 — 그래서 넓게 지운다.
+ * 따옴표가 하나만 남으면 그 뒤를 모두 버린다.
+ */
+function maskQuoted(text: string, quote: string): string {
+  const first = text.indexOf(quote);
+  if (first < 0) return text;
+  const last = text.lastIndexOf(quote);
+  if (last === first) return `${text.slice(0, first)}${quote}…`;
+  return `${text.slice(0, first)}${quote}…${quote}${text.slice(last + 1)}`;
+}
+
+/**
+ * 오류 메시지에서 이용자가 쓴 글이 섞일 수 있는 부분을 지운다 — 따옴표로 묶인 글(길이와 상관없이, 첫 따옴표부터
+ * 마지막 따옴표까지), 이메일 주소, 인터넷 주소. 그 뒤 앞 300자만 남긴다.
+ * 영어 글자 사이의 작은따옴표(축약형)는 따옴표로 보지 않는다.
+ */
+export function scrubExceptionMessage(message: unknown): string | undefined {
+  if (typeof message !== 'string') return undefined;
+  const held = message.replace(/([A-Za-z])'(?=[A-Za-z])/g, `$1${APOSTROPHE_HOLD}`);
+  return maskQuoted(maskQuoted(held, '"'), "'")
+    .replaceAll(APOSTROPHE_HOLD, "'")
+    .replace(/[^\s@"'<>()]+@[^\s@"'<>()]+\.[^\s@"'<>()]+/g, '[email]')
+    .replace(/\b(?:https?|wss?|blob|data):[^\s"'<>)]*/gi, '[url]')
+    .slice(0, EXCEPTION_MESSAGE_MAX);
+}
+
+/** 프레임의 파일 이름 — 빌드한 스크립트(`/_next/static/…`)는 그대로, 그 밖의 주소(화면 주소 등)는 화면 이름으로 */
+function scrubFrameFile(file: unknown): string | undefined {
+  if (typeof file !== 'string') return undefined;
+  try {
+    const url = new URL(file);
+    if (url.pathname.startsWith('/_next/static/')) return `${url.origin}${url.pathname}`;
+  } catch {
+    return undefined;
+  }
+  return scrubUrl(file) || undefined;
+}
+
+function pickFrame(frame: unknown): Properties | null {
+  if (typeof frame !== 'object' || frame === null) return null;
+  const f = frame as Record<string, unknown>;
+  const out: Properties = {};
+  if (typeof f.platform === 'string') out.platform = f.platform;
+  const filename = scrubFrameFile(f.filename);
+  if (filename) out.filename = filename;
+  const absPath = scrubFrameFile(f.abs_path);
+  if (absPath) out.abs_path = absPath;
+  if (typeof f.function === 'string') out.function = f.function.slice(0, 200);
+  if (typeof f.lineno === 'number') out.lineno = f.lineno;
+  if (typeof f.colno === 'number') out.colno = f.colno;
+  if (typeof f.in_app === 'boolean') out.in_app = f.in_app;
+  if (typeof f.chunk_id === 'string') out.chunk_id = f.chunk_id;
+  return out;
+}
+
+function pickException(entry: unknown): Properties | null {
+  if (typeof entry !== 'object' || entry === null) return null;
+  const e = entry as Record<string, unknown>;
+  const out: Properties = {};
+  if (typeof e.type === 'string') out.type = e.type.slice(0, 100);
+  const value = scrubExceptionMessage(e.value);
+  if (value !== undefined) out.value = value;
+  if (typeof e.mechanism === 'object' && e.mechanism !== null) {
+    const m = e.mechanism as Record<string, unknown>;
+    const mechanism: Properties = {};
+    for (const key of ['type', 'source', 'handled', 'synthetic', 'exception_id', 'parent_id']) {
+      if (['string', 'number', 'boolean'].includes(typeof m[key])) mechanism[key] = m[key];
+    }
+    out.mechanism = mechanism;
+  }
+  const stack = e.stacktrace as { frames?: unknown } | undefined;
+  if (stack && Array.isArray(stack.frames)) {
+    out.stacktrace = {
+      type: 'raw',
+      frames: stack.frames.slice(-MAX_FRAMES).map(pickFrame).filter(Boolean),
+    };
+  }
+  return out;
+}
+
+/**
+ * `$exception`의 오류 고유 속성 — 처리방침 제1조 제6호의 오류 기록(종류, 메시지, 코드 위치)과 심각도만 남긴다.
+ * 이용자가 정하는 기록(`$exception_steps`)이나 다른 `$exception_*` 값은 보내지 않는다.
+ * 화면 이름·기기·브라우저 같은 공통 속성은 다른 이벤트와 같은 규칙(`scrubProps`)을 거친다.
+ */
+function scrubExceptionProps(props: Properties): Properties {
+  const out: Properties = {};
+  for (const [key, value] of Object.entries(props)) {
+    if (key.startsWith('$exception_') || key.startsWith('$sentry_')) continue;
+    out[key] = value;
+  }
+  const list = props.$exception_list;
+  out.$exception_list = Array.isArray(list)
+    ? list.slice(0, MAX_EXCEPTIONS).map(pickException).filter(Boolean)
+    : [];
+  if (typeof props.$exception_level === 'string') out.$exception_level = props.$exception_level;
+  return out;
+}
+
 /**
  * `before_send` — 허용 목록 밖의 이벤트는 버리고, 주소는 화면 이름으로, 리퍼러는 도메인으로 바꾸고 IP를 지운다.
  * PostHog가 붙이는 `$initial_*`·`$session_entry_*` 주소도 같은 규칙으로 바꾼다.
  * 모든 이벤트에 `$geoip_disable`을 붙여 PostHog가 위치를 찾지 않게 한다.
+ * 오류 기록(`$exception`)은 `allowExceptions`일 때(오류 기록 시행일이 지났을 때)만 보낸다.
  */
-export function scrubCapture(cr: CaptureResult, selfHost: string): CaptureResult | null {
-  if (!ALLOWED_EVENTS.has(cr.event)) return null;
+export function scrubCapture(
+  cr: CaptureResult,
+  selfHost: string,
+  allowExceptions = false
+): CaptureResult | null {
+  const isException = cr.event === '$exception';
+  if (isException ? !allowExceptions : !ALLOWED_EVENTS.has(cr.event)) return null;
+  const scrubbed = scrubProps(cr.properties, selfHost) ?? {};
   // reset(true)가 등록해 둔 $geoip_disable까지 지우므로 보낼 때마다 다시 붙인다
   const out: CaptureResult = {
     ...cr,
-    properties: { ...scrubProps(cr.properties, selfHost), $geoip_disable: true },
+    properties: {
+      ...(isException ? scrubExceptionProps(scrubbed) : scrubbed),
+      $geoip_disable: true,
+    },
   };
   if (cr.$set) out.$set = scrubProps(cr.$set, selfHost);
   if (cr.$set_once) out.$set_once = scrubProps(cr.$set_once, selfHost);
@@ -333,16 +454,29 @@ export function createAnalyticsClient(deps: AnalyticsDeps): AnalyticsClient {
           advanced_disable_flags: true,
           respect_dnt: true,
           opt_out_capturing_by_default: true,
-          // 원격 설정이 켜더라도 확장(히트맵·성능·오류·죽은 클릭·대화·투어·실험)을 싣지 않는다
+          // 원격 설정이 켜더라도 확장(히트맵·성능·죽은 클릭·대화·투어·실험)을 싣지 않는다
           enable_heatmaps: false,
           capture_heatmaps: false,
           capture_performance: false,
-          capture_exceptions: false,
+          // 오류 기록은 처리방침의 오류 기록 시행일(2027-01-28 KST)부터만 — 처리 안 된 오류와 Promise 거절만, 콘솔 오류는 받지 않는다.
+          // 시행일 전에 연 화면은 새로 불러올 때까지 켜지지 않고, 그 뒤에 연 화면도 before_send가 한 번 더 시각을 확인한다
+          capture_exceptions: errorTrackingActive(deps.now())
+            ? {
+                capture_unhandled_errors: true,
+                capture_unhandled_rejections: true,
+                capture_console_errors: false,
+              }
+            : false,
           capture_dead_clicks: false,
           disable_conversations: true,
           disable_product_tours: true,
           disable_web_experiments: true,
-          before_send: (cr) => scrubCapture(cr, deps.location.host),
+          // 자동 오류는 send()를 거치지 않으므로 여기서도 지금 보내는 중인지(capturing) 본다 — 설정 확인 실패·끄기·reset 뒤에는
+          // posthog 인스턴스가 opt-in 상태로 남아 있어도 오류를 보내지 않는다
+          before_send: (cr) =>
+            cr
+              ? scrubCapture(cr, deps.location.host, capturing && errorTrackingActive(deps.now()))
+              : null,
         });
         // 모든 이벤트에 붙여 PostHog가 IP로 위치를 찾지 않게 한다(프록시가 IP를 넘기지 않더라도)
         instance.register({ $geoip_disable: true });

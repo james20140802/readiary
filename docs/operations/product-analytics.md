@@ -63,6 +63,19 @@ Readiary는 **전용 조직**의 프로젝트만 쓴다. 기존 ArcHive 조직(a
 - 자동 속성은 기기·운영체제·브라우저 종류만 남긴다. 원문 UA, 화면·창 크기, 시간대, 브라우저 언어, IP, 화면 제목, UTM 세 개 밖의 캠페인 값과 광고 클릭 식별자, 검색어는 `before_send`에서 지운다(`$initial_*`·`$session_entry_*` 포함).
 - 첫 화면 이벤트는 posthog-js가 준비되기 전에 생길 수 있어 10개까지 붙잡아 두었다가 opt-in 뒤 보낸다. 끈 독자의 이벤트는 버린다.
 
+## 오류 기록
+
+2026-12-29 공고한 처리방침 개정으로 **2027-01-28 0시(KST)부터** 브라우저에서 처리하지 못한 오류를 PostHog `$exception`으로 보낸다(공고 30일 — 기본으로 켜지는 수집이 늘어나는 불리한 변경으로 본다).
+
+- 켜는 조건: 이용 분석이 켜져 있고(위의 조건, 끈 독자·추적 방지 신호 포함) 시각이 `ERROR_TRACKING_EFFECTIVE_AT`(`lib/analytics/config.ts`, 코드 상수)을 지났을 때. 환경변수로는 앞당길 수 없다.
+- 무엇을: posthog-js `capture_exceptions`의 처리 안 된 오류(`window.onerror`)와 처리 안 된 Promise 거절만. `console.error`는 받지 않는다. posthog-js 1.460.0 기준.
+- 시행 시각 전에 연 화면은 `capture_exceptions: false`로 초기화되어 새로 불러올 때까지 켜지지 않는다. `before_send`도 보낼 때마다 시각을 다시 확인해 그 전의 `$exception`을 버린다.
+- 자동 오류는 `send()`를 거치지 않으므로 `before_send`가 지금 보내는 중인지(`capturing`)도 본다. 설정 확인 실패·끄기·reset으로 흐름이 멈추면 posthog 인스턴스가 opt-in 상태로 남아 있어도 `$exception`을 버린다.
+- `before_send`(`scrubCapture`)가 남기는 것: 오류마다 종류(`type`), 메시지(`value` — 따옴표로 묶인 글(첫 따옴표부터 마지막 따옴표까지, 따옴표가 하나면 그 뒤 전부. 영어 축약형은 제외)·이메일·인터넷 주소를 지우고 300자까지), `mechanism`의 처리 여부·종류, 스택 프레임의 파일(빌드 스크립트 `/_next/static/…`만 그대로, 그 밖의 주소는 화면 이름)·함수·줄·칸·`in_app`, 그리고 `$exception_level`. `$exception_steps`와 그 밖의 `$exception_*`, 프레임의 `context_line`·`vars`는 버린다. 화면 주소·기기·IP 같은 공통 속성은 다른 이벤트와 같은 규칙을 거친다.
+- 보관과 탈퇴: 다른 이벤트와 같다(무료 요금제 1년, 탈퇴 때 사람·이벤트 삭제 요청). PostHog 문서 「Events retention」은 오류 이벤트도 같은 보관 기간을 따른다고 적는다.
+- 소스맵은 올리지 않는다. 스택은 빌드된 파일의 줄·칸으로만 보인다. 올리려면 처리방침과 무관하게 운영 판단으로 따로 정한다.
+- 시행일이 바뀌면 `lib/legal/texts.ts`의 `ERROR_TRACKING_PRIVACY_EFFECTIVE`, `PRIVACY_NOTICE_REVISION.noticeUntil`, `lib/analytics/config.ts`의 `ERROR_TRACKING_EFFECTIVE_AT`을 함께 바꾼다(`privacy-2027-01-05.test.ts`가 맞는지 본다. 파일 이름은 개정판 시행일이다).
+
 ## 운영자 제외
 
 운영자 본인 계정은 실사용 겸 테스트 계정이므로 실사용 지표에서 뺀다. PostHog에는 운영자 계정들의 분석 ID로 "내부 사용자" 코호트를 만들고 프로젝트의 테스트 계정 필터를 켠다. DB 기준 집계는 비공개 제외 목록(v1, 3개 계정)을 쓴다. 이메일·UUID·분석 ID 목록은 저장소·PR에 넣지 않는다.

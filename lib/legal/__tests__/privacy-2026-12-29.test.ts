@@ -1,17 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import {
-  ANALYTICS_PRIVACY_EFFECTIVE,
-  PRIVACY_EFFECTIVE,
-  PRIVACY_NOTICE_ANNOUNCED,
-  PRIVACY_NOTICE_REVISION,
-  PRIVACY_POLICY,
-  PRIVACY_REVISION,
-  TERMS_EFFECTIVE,
-  TERMS_NOTICE_ANNOUNCED,
-} from '@/lib/legal/texts';
-import { PRIVACY_2026_12_22 } from '@/lib/legal/archive';
+import { PRIVACY_POLICY } from '@/lib/legal/texts';
+import { PRIVACY_2026_12_22, PRIVACY_2026_12_29 } from '@/lib/legal/archive';
 import { REPORT_FORM_OPENS_AT, REPORT_FORM_OPENS_LABEL } from '@/lib/legal/copyrightReport';
-import { privacyRevisionVisible } from '@/lib/legal/revision';
 
 const DAY = 86_400_000;
 
@@ -41,7 +31,9 @@ describe('처리방침 개정(2026-12-22 공고, 12월 29일 시행) — 저작�
   it('제3조: 신고 폼 안내와 같은 보관 기간(처리 끝난 날부터 1년)을 적는다', () => {
     const art3 = article(PRIVACY_POLICY, 3);
     expect(art3).toContain('처리(재개 요구 기간과 재개 절차를 포함)가 끝난 날부터 1년');
-    expect(art3).toContain('9. 파기는');
+    // 2026년 12월 29일 공고판(1월 5일 시행)에서 요청 횟수(제9항)가 들어와 파기는 제10항이 됐다
+    expect(art3).toContain('10. 파기는');
+    expect(article(PRIVACY_2026_12_29, 3)).toContain('9. 파기는');
   });
 
   it('제4조: 콘텐츠를 올린 회원에게 신고서 사본을 보낸다는 것을 적는다', () => {
@@ -55,13 +47,13 @@ describe('처리방침 개정(2026-12-22 공고, 12월 29일 시행) — 저작�
     expect(article(PRIVACY_POLICY, 3)).toContain('알림 메일에는 건수만 적고');
   });
 
-  it('약관과 같은 날 공고하고, 공고 7일 뒤 시행한다(방침 제11조)', () => {
-    expect(PRIVACY_NOTICE_ANNOUNCED).toBe(TERMS_NOTICE_ANNOUNCED);
-    expect(PRIVACY_EFFECTIVE).toBe(TERMS_EFFECTIVE);
-    expect(kstMidnight(PRIVACY_EFFECTIVE) - kstMidnight(PRIVACY_NOTICE_ANNOUNCED)).toBe(7 * DAY);
-    expect(PRIVACY_POLICY).toContain(
-      `${PRIVACY_NOTICE_ANNOUNCED} 공고하며 ${PRIVACY_EFFECTIVE}부터 시행합니다`
+  it('약관과 같은 날 공고하고, 공고 7일 뒤 시행했다(방침 제11조) — 지난 판 /privacy/2026-12-29', () => {
+    expect(kstMidnight('2026년 12월 29일') - kstMidnight('2026년 12월 22일')).toBe(7 * DAY);
+    expect(PRIVACY_2026_12_29).toContain(
+      '2026년 12월 22일 공고하며 2026년 12월 29일부터 시행합니다'
     );
+    expect(PRIVACY_2026_12_29).toContain('8. 저작권 침해 신고를 받을 때 처리하는 정보');
+    expect(PRIVACY_2026_12_29).not.toMatch(/\$\{(?!CONTACT)/);
     expect(PRIVACY_POLICY).not.toContain('${');
   });
 
@@ -73,17 +65,9 @@ describe('처리방침 개정(2026-12-22 공고, 12월 29일 시행) — 저작�
     expect(PRIVACY_2026_12_22).not.toMatch(/\$\{(?!CONTACT)/);
   });
 
-  it('/privacy 개정 안내는 아직 시행 전인 이용 분석을 함께 알리고, PostHog 시행일 하루가 끝날 때까지 보인다', () => {
-    expect(PRIVACY_NOTICE_REVISION.announced).toBe(PRIVACY_NOTICE_ANNOUNCED);
-    expect(PRIVACY_NOTICE_REVISION.effective).toBe(PRIVACY_EFFECTIVE);
-    expect(PRIVACY_NOTICE_REVISION.noticeUntil).toBe(PRIVACY_REVISION.noticeUntil);
-    expect(PRIVACY_NOTICE_REVISION.changes.join(' ')).toContain(ANALYTICS_PRIVACY_EFFECTIVE);
-    expect(privacyRevisionVisible(Date.parse('2027-01-14T23:59:00+09:00'))).toBe(true);
-    expect(privacyRevisionVisible(Date.parse('2027-01-15T00:00:00+09:00'))).toBe(false);
-  });
-
-  it('신고 폼은 이 개정판이 시행되는 날 0시(KST)에 연다', () => {
-    expect(REPORT_FORM_OPENS_LABEL).toBe(PRIVACY_EFFECTIVE);
-    expect(Date.parse(REPORT_FORM_OPENS_AT)).toBe(kstMidnight(PRIVACY_EFFECTIVE));
+  it('신고 폼은 이 개정판이 시행된 날(12월 29일) 0시(KST)에 연다 — 1월 5일 개정판 시행일로 밀리지 않는다', () => {
+    expect(REPORT_FORM_OPENS_LABEL).toBe('2026년 12월 29일');
+    expect(Date.parse(REPORT_FORM_OPENS_AT)).toBe(kstMidnight('2026년 12월 29일'));
+    expect(PRIVACY_2026_12_29).toContain(`${REPORT_FORM_OPENS_LABEL}부터 시행합니다`);
   });
 });

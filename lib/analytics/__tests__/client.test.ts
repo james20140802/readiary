@@ -8,6 +8,8 @@ import {
   kstDay,
   kstMonth,
   scrubCapture,
+  scrubExceptionMessage,
+  EXCEPTION_MESSAGE_MAX,
   type AnalyticsDeps,
   type PostHogLike,
 } from '../client';
@@ -580,6 +582,70 @@ describe('gates', () => {
     expect(typeof options.before_send).toBe('function');
   });
 
+  it('turns on exception autocapture only from the error-tracking effective time (2027-01-28 KST)', async () => {
+    const before = setup({ now: () => Date.parse('2027-01-27T23:59:59+09:00') });
+    await before.client.start(false);
+    expect(before.ph.init.mock.calls[0][1]).toMatchObject({ capture_exceptions: false });
+
+    const after = setup({ now: () => Date.parse('2027-01-28T00:00:00+09:00') });
+    await after.client.start(false);
+    expect(after.ph.init.mock.calls[0][1]).toMatchObject({
+      capture_exceptions: {
+        capture_unhandled_errors: true,
+        capture_unhandled_rejections: true,
+        capture_console_errors: false,
+      },
+    });
+  });
+
+  it('before_send drops $exception before the effective time even if posthog-js produced one', async () => {
+    let now = Date.parse('2027-01-27T23:59:00+09:00');
+    const { ph, client } = setup({ now: () => now });
+    await client.start(false);
+    const beforeSend = ph.init.mock.calls[0][1].before_send as (cr: CaptureResult) => unknown;
+    const cr: CaptureResult = {
+      uuid: 'u',
+      event: '$exception',
+      properties: { $exception_list: [{ type: 'TypeError', value: 'x' }] },
+    };
+    expect(beforeSend(cr)).toBeNull();
+    now = Date.parse('2027-01-28T00:00:00+09:00');
+    expect(beforeSend(cr)).not.toBeNull();
+  });
+
+  it('before_send drops $exception while capture is suspended (failed settings lookup after anonymous start, opt-out, reset)', async () => {
+    const exception: CaptureResult = {
+      uuid: 'u',
+      event: '$exception',
+      properties: { $exception_list: [{ type: 'TypeError', value: 'x' }] },
+    };
+    const now = () => Date.parse('2027-01-28T09:00:00+09:00');
+
+    const failed = setup({ now, ensureSettings: async () => null });
+    await failed.client.start(false);
+    const failedSend = failed.ph.init.mock.calls[0][1].before_send as (
+      cr: CaptureResult
+    ) => unknown;
+    expect(failedSend(exception)).not.toBeNull();
+    await failed.client.sync(true, 'user-1');
+    expect(failedSend(exception)).toBeNull();
+
+    const optedOut = setup({ now });
+    await optedOut.client.start(true);
+    const optedOutSend = optedOut.ph.init.mock.calls[0][1].before_send as (
+      cr: CaptureResult
+    ) => unknown;
+    expect(optedOutSend(exception)).not.toBeNull();
+    await optedOut.client.setOptOut(true);
+    expect(optedOutSend(exception)).toBeNull();
+
+    const reset = setup({ now });
+    await reset.client.start(false);
+    const resetSend = reset.ph.init.mock.calls[0][1].before_send as (cr: CaptureResult) => unknown;
+    reset.client.reset();
+    expect(resetSend(exception)).toBeNull();
+  });
+
   it('turns off GeoIP for every event right after init', async () => {
     const { ph, client } = setup();
     await client.start(false);
@@ -729,6 +795,129 @@ describe('scrubCapture (before_send)', () => {
     expect(scrubCapture(base({ event: 'entry_saved' }), 'h')).toBeNull();
     expect(scrubCapture(base({ event: '$identify' }), 'h')).not.toBeNull();
     expect(scrubCapture(base({ event: '$set' }), 'h')).not.toBeNull();
+  });
+});
+
+describe('scrubCapture — $exception (오류 기록)', () => {
+  const exception = (properties: Record<string, unknown>): CaptureResult => ({
+    uuid: 'u',
+    event: '$exception',
+    properties,
+  });
+
+  it('is dropped unless exceptions are allowed', () => {
+    expect(scrubCapture(exception({ $exception_list: [] }), 'h')).toBeNull();
+    expect(scrubCapture(exception({ $exception_list: [] }), 'h', true)).not.toBeNull();
+  });
+
+  it('keeps type, scrubbed message, mechanism and code location only', () => {
+    const out = scrubCapture(
+      exception({
+        $exception_list: [
+          {
+            type: 'SyntaxError',
+            value:
+              'Unexpected token \'오\', "오늘 밑줄 친 문장" is not valid JSON at https://www.readiary.net/books/abc?x=1 for me@example.com',
+            mechanism: { type: 'onerror', handled: false, synthetic: false, extra: { a: 1 } },
+            stacktrace: {
+              type: 'raw',
+              frames: [
+                {
+                  platform: 'web:javascript',
+                  filename: 'https://www.readiary.net/_next/static/chunks/app/page-1.js?v=2',
+                  function: 'onSave',
+                  lineno: 1,
+                  colno: 2345,
+                  in_app: true,
+                  context_line: 'const quote = "비밀";',
+                  vars: { quote: '비밀' },
+                },
+                {
+                  platform: 'web:javascript',
+                  filename: 'https://www.readiary.net/u/nick%23123',
+                  function: '?',
+                  lineno: 3,
+                  colno: 4,
+                  in_app: true,
+                },
+              ],
+            },
+          },
+        ],
+        $exception_level: 'error',
+        $exception_steps: [{ $message: '문장 저장 버튼', $timestamp: 't' }],
+        $exception_personURL: 'https://eu.posthog.com/person/x',
+        $current_url: 'https://www.readiary.net/books/abc-123?utm_source=x&q=secret',
+        $browser: 'Safari',
+        $ip: '1.2.3.4',
+      }),
+      'www.readiary.net',
+      true
+    )!;
+    const props = out.properties;
+    expect(props.$exception_steps).toBeUndefined();
+    expect(props.$exception_personURL).toBeUndefined();
+    expect(props.$ip).toBeUndefined();
+    expect(props.$exception_level).toBe('error');
+    expect(props.$current_url).toBe('https://www.readiary.net/books/[id]?utm_source=x');
+    expect(props.$browser).toBe('Safari');
+    expect(props.$geoip_disable).toBe(true);
+    const [entry] = props.$exception_list as Record<string, unknown>[];
+    expect(entry.type).toBe('SyntaxError');
+    expect(entry.value).toBe('Unexpected token \'…\', "…" is not valid JSON at [url] for [email]');
+    expect(entry.mechanism).toEqual({ type: 'onerror', handled: false, synthetic: false });
+    const frames = (entry.stacktrace as { frames: Record<string, unknown>[] }).frames;
+    expect(frames[0]).toEqual({
+      platform: 'web:javascript',
+      filename: 'https://www.readiary.net/_next/static/chunks/app/page-1.js',
+      function: 'onSave',
+      lineno: 1,
+      colno: 2345,
+      in_app: true,
+    });
+    expect(frames[1].filename).toBe('https://www.readiary.net/other');
+    expect(JSON.stringify(out)).not.toContain('비밀');
+    expect(JSON.stringify(out)).not.toContain('밑줄');
+    expect(JSON.stringify(out)).not.toContain('nick');
+  });
+
+  it('removes single-quoted text of any length but keeps English contractions', () => {
+    expect(scrubExceptionMessage("Validation failed for '비공개 메모'")).toBe(
+      "Validation failed for '…'"
+    );
+    expect(scrubExceptionMessage("Unknown key 'a'")).toBe("Unknown key '…'");
+    expect(scrubExceptionMessage("Can't find 'x'")).toBe("Can't find '…'");
+    expect(scrubExceptionMessage("Cannot read properties of undefined (reading 'nick')")).toBe(
+      "Cannot read properties of undefined (reading '…')"
+    );
+    expect(scrubExceptionMessage("Book 'Kim's diary' isn't saved")).toBe("Book '…' isn't saved");
+    expect(scrubExceptionMessage("It's fine")).toBe("It's fine");
+  });
+
+  it('removes JSON parse excerpts even when the input has its own double quotes', () => {
+    const parseError = (input: string) => {
+      try {
+        JSON.parse(input);
+      } catch (error) {
+        return (error as Error).message;
+      }
+      throw new Error('parsed');
+    };
+    const embedded = scrubExceptionMessage(parseError('a "비밀" b'))!;
+    expect(embedded).not.toContain('비밀');
+    expect(embedded).toMatch(/^Unexpected token '…', "…" is not valid JSON$/);
+    const singleInside = scrubExceptionMessage(parseError(`x '메모' "주소" y`))!;
+    expect(singleInside).not.toMatch(/메모|주소/);
+  });
+
+  it('drops everything after a lone quote', () => {
+    expect(scrubExceptionMessage('Unexpected "비밀 메모')).toBe('Unexpected "…');
+    expect(scrubExceptionMessage("failed for '철수 메모")).toBe("failed for '…");
+  });
+
+  it('cuts the message to 300 characters', () => {
+    expect(scrubExceptionMessage('a'.repeat(500))).toHaveLength(EXCEPTION_MESSAGE_MAX);
+    expect(EXCEPTION_MESSAGE_MAX).toBe(300);
   });
 });
 
