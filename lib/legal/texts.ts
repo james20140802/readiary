@@ -43,17 +43,18 @@ export const VERCEL_ANALYTICS_EFFECTIVE_AT = '2026-12-22T00:00:00+09:00';
 export const ANALYTICS_PRIVACY_EFFECTIVE = '2027년 1월 14일';
 export const ANALYTICS_EFFECTIVE_AT = '2027-01-14T00:00:00+09:00';
 /**
- * 약관 개정 공고일 — 제재 전 통지와 이의 제기(제5조 2항), 저작권 침해 신고 절차(제6조 6항).
- * 12월 15일 공고한 개정판이 12월 22일 시행된 뒤에 공고해야 두 개정 안내가 겹치지 않는다.
- * 이 날 배포돼 화면에 실려야 공고한 것이 된다. 배포가 늦어지면 아래 시행일과 `TERMS_REVISION.noticeUntil`을 함께 미룬다.
- * 지난 판(2026년 12월 22일 시행)은 lib/legal/archive.ts에 있다.
+ * 약관 개정 공고일 — 이의 제기(제5조 2항)·신고(제5조 3항)·탈퇴 요청(제8조 1항)을 받는 문의 이메일을
+ * Readiary 전용 주소로 바꾼다. 문구는 그대로이고 연락처 값만 바뀐다. 처리방침 개정과 같은 날 공고한다.
+ * 이 날 배포돼 화면에 실려야 공고한 것이 된다 — 그 전에 머지하지 않는다. 배포가 늦어지면 아래 시행일,
+ * `TERMS_REVISION.noticeUntil`, lib/legal/contact.ts `READIARY_SUPPORT_EMAIL_FROM`을 함께 미룬다.
+ * 지난 판(2026년 12월 22일 공고, 12월 29일 시행)은 lib/legal/archive.ts의 `TERMS_2026_12_29`에 있다.
  */
-export const TERMS_NOTICE_ANNOUNCED = '2026년 12월 22일';
+export const TERMS_NOTICE_ANNOUNCED = '2027년 1월 5일';
 /**
- * 이용 약관 개정판 시행일 — 공고 뒤 7일(약관 제10조). 사전 통지와 이의 제기를 새로 보장하고,
- * 법이 정한 저작권 신고 절차를 약관에 이어 적는 개정이라 회원에게 불리한 변경으로 보지 않는다.
+ * 이용 약관 개정판 시행일 — 공고 뒤 7일(약관 제10조). 연락처만 바뀌어 회원에게 불리한 변경으로 보지 않는다.
+ * 저작권 신고 폼을 여는 시각(lib/legal/copyrightReport.ts)은 지난 판의 시행일(12월 29일)에 고정돼 있어 이 값을 쓰지 않는다.
  */
-export const TERMS_EFFECTIVE = '2026년 12월 29일';
+export const TERMS_EFFECTIVE = '2027년 1월 12일';
 /**
  * 처리방침 개정 공고일 — 문의 이메일을 Readiary 전용 주소로 바꾸고(제10조), 계정별 요청 횟수(제1조 제6호, 제3조 제9항)와
  * PostHog 오류 기록(제1조 제6호 등)을 더한다. 이 날 배포돼 화면에 실려야 공고한 것이 된다 — 그 전에 머지하지 않는다.
@@ -61,14 +62,14 @@ export const TERMS_EFFECTIVE = '2026년 12월 29일';
  * lib/legal/contact.ts `READIARY_SUPPORT_EMAIL_FROM`, lib/analytics/config.ts `ERROR_TRACKING_EFFECTIVE_AT`을 함께 미룬다.
  * 12월 22일 공고한 판(12월 29일 시행, 백업 부분은 1월 5일 시행)은 lib/legal/archive.ts의 `PRIVACY_2026_12_29`에 있다.
  */
-export const PRIVACY_NOTICE_ANNOUNCED = '2027년 1월 5일';
+export const PRIVACY_NOTICE_ANNOUNCED = TERMS_NOTICE_ANNOUNCED;
 /**
  * 지금 공개 처리방침 판의 시행일 — 공고 뒤 7일(방침 제11조). 문의 주소 변경은 이용자에게 불리하지 않고,
  * 요청 횟수는 이미 밝힌 "부정 이용 방지"(제2조 제1호) 목적 안에서 이미 저장하는 계정 식별자에 붙는 횟수만
  * 이틀 안에 지우는 정보라 7일로 본다(이 판단은 PR 설명에 근거와 함께 남긴다).
  * 오류 기록 부분만 부칙으로 공고 뒤 30일에 시행한다. (이용 분석은 1월 14일, 백업은 1월 5일에 시행된다)
  */
-export const PRIVACY_EFFECTIVE = '2027년 1월 12일';
+export const PRIVACY_EFFECTIVE = TERMS_EFFECTIVE;
 /**
  * 오류 기록(PostHog) 부분의 시행일 — 공고 뒤 30일(방침 제11조). 기본으로 켜지는 수집이 새로 늘어나 불리한 변경으로 본다.
  * 시각은 lib/analytics/config.ts의 `ERROR_TRACKING_EFFECTIVE_AT`이다(브라우저 번들에 본문을 싣지 않으려고 거기 둔다).
@@ -160,14 +161,13 @@ export const PRIVACY_NOTICE_REVISION = {
 
 /** 약관 개정 안내 — /terms 위의 상자가 쓴다. 시행일 하루가 끝나면 접는다 */
 export const TERMS_REVISION = {
-  id: '2026-12-22',
+  id: '2027-01-05',
   announced: TERMS_NOTICE_ANNOUNCED,
   effective: TERMS_EFFECTIVE,
-  /** 시행일(12월 29일) 다음 날 0시, KST */
-  noticeUntil: '2026-12-30T00:00:00+09:00',
+  /** 시행일(1월 12일) 다음 날 0시, KST */
+  noticeUntil: '2027-01-13T00:00:00+09:00',
   changes: [
-    '이용 제한이나 계정 정지 같은 조치(제5조)는 원칙적으로 미리 이유를 알리고, 알림을 받은 날부터 7일 안에 이의를 제기할 수 있어요. 긴급하면 먼저 조치하고 바로 알려요.',
-    '권리자가 저작권 침해를 신고하면 저작권 침해 신고 안내에 적은 절차대로 처리하고, 회원은 다시 보이게 해 달라고 요구할 수 있어요(제6조).',
+    `${TERMS_EFFECTIVE}부터 이의 제기(제5조 제2항), 콘텐츠 신고(제5조 제3항), 계정 삭제 요청(제8조 제1항)을 받는 이메일을 Readiary 전용 주소 ${NEXT_SUPPORT_EMAIL_LABEL}로 바꿔요. 그 전까지는 지금 주소(${CURRENT_CONTACT})로 받아요. 다른 내용은 바뀌지 않아요.`,
   ],
 } as const;
 

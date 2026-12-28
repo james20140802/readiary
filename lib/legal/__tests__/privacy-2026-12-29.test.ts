@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PRIVACY_POLICY, TERMS_EFFECTIVE, TERMS_NOTICE_ANNOUNCED } from '@/lib/legal/texts';
+import { PRIVACY_POLICY } from '@/lib/legal/texts';
 import { PRIVACY_2026_12_22, PRIVACY_2026_12_29 } from '@/lib/legal/archive';
 import { REPORT_FORM_OPENS_AT, REPORT_FORM_OPENS_LABEL } from '@/lib/legal/copyrightReport';
 
@@ -48,9 +48,9 @@ describe('처리방침 개정(2026-12-22 공고, 12월 29일 시행) — 저작�
   });
 
   it('약관과 같은 날 공고하고, 공고 7일 뒤 시행했다(방침 제11조) — 지난 판 /privacy/2026-12-29', () => {
-    expect(kstMidnight(TERMS_EFFECTIVE) - kstMidnight(TERMS_NOTICE_ANNOUNCED)).toBe(7 * DAY);
+    expect(kstMidnight('2026년 12월 29일') - kstMidnight('2026년 12월 22일')).toBe(7 * DAY);
     expect(PRIVACY_2026_12_29).toContain(
-      `${TERMS_NOTICE_ANNOUNCED} 공고하며 ${TERMS_EFFECTIVE}부터 시행합니다`
+      '2026년 12월 22일 공고하며 2026년 12월 29일부터 시행합니다'
     );
     expect(PRIVACY_2026_12_29).toContain('8. 저작권 침해 신고를 받을 때 처리하는 정보');
     expect(PRIVACY_2026_12_29).not.toMatch(/\$\{(?!CONTACT)/);
@@ -65,8 +65,9 @@ describe('처리방침 개정(2026-12-22 공고, 12월 29일 시행) — 저작�
     expect(PRIVACY_2026_12_22).not.toMatch(/\$\{(?!CONTACT)/);
   });
 
-  it('신고 폼은 이 개정판이 시행된 날(약관 시행일과 같은 12월 29일) 0시(KST)에 연다', () => {
-    expect(REPORT_FORM_OPENS_LABEL).toBe(TERMS_EFFECTIVE);
-    expect(Date.parse(REPORT_FORM_OPENS_AT)).toBe(kstMidnight(TERMS_EFFECTIVE));
+  it('신고 폼은 이 개정판이 시행된 날(12월 29일) 0시(KST)에 연다 — 1월 12일 개정판 시행일로 밀리지 않는다', () => {
+    expect(REPORT_FORM_OPENS_LABEL).toBe('2026년 12월 29일');
+    expect(Date.parse(REPORT_FORM_OPENS_AT)).toBe(kstMidnight('2026년 12월 29일'));
+    expect(PRIVACY_2026_12_29).toContain(`${REPORT_FORM_OPENS_LABEL}부터 시행합니다`);
   });
 });

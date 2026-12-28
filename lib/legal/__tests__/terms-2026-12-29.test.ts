@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  TERMS_EFFECTIVE,
-  TERMS_NOTICE_ANNOUNCED,
-  TERMS_OF_SERVICE,
-  TERMS_REVISION,
-  VERCEL_ANALYTICS_PRIVACY_EFFECTIVE,
-} from '@/lib/legal/texts';
-import { TERMS_2026_12_22 } from '@/lib/legal/archive';
-import { termsRevisionVisible } from '@/lib/legal/revision';
+import { TERMS_OF_SERVICE, VERCEL_ANALYTICS_PRIVACY_EFFECTIVE } from '@/lib/legal/texts';
+import { TERMS_2026_12_22, TERMS_2026_12_29 } from '@/lib/legal/archive';
 
 const DAY = 86_400_000;
 
@@ -36,22 +29,20 @@ describe('약관 개정(2026-12-22 공고, 12월 29일 시행) — 제재 전 �
     expect(art6).toContain('다시 보이게 해 달라고 요구할 수 있습니다');
   });
 
-  it('앞선 개정판이 시행된 날 공고하고, 공고 7일 뒤 시행한다(약관 제10조)', () => {
-    expect(TERMS_NOTICE_ANNOUNCED).toBe(VERCEL_ANALYTICS_PRIVACY_EFFECTIVE);
-    expect(kstMidnight(TERMS_EFFECTIVE) - kstMidnight(TERMS_NOTICE_ANNOUNCED)).toBe(7 * DAY);
-    expect(TERMS_OF_SERVICE).toContain(`${TERMS_EFFECTIVE}부터 적용됩니다`);
-    expect(TERMS_OF_SERVICE).toContain(`이번 개정 공고 ${TERMS_NOTICE_ANNOUNCED}`);
+  it('앞선 개정판이 시행된 날 공고하고, 공고 7일 뒤 시행했다(약관 제10조) — 지난 판 /terms/2026-12-29', () => {
+    expect(kstMidnight('2026년 12월 29일') - kstMidnight(VERCEL_ANALYTICS_PRIVACY_EFFECTIVE)).toBe(
+      7 * DAY
+    );
+    expect(TERMS_2026_12_29).toContain(
+      '2026년 12월 29일부터 적용됩니다. (최초 시행 2025년 7월 25일, 이번 개정 공고 2026년 12월 22일)'
+    );
+    expect(TERMS_2026_12_29).not.toMatch(/\$\{(?!CONTACT)/);
+    // 1월 12일 판은 연락처만 바뀌므로 제5·6조 문구는 지난 판과 같다
+    expect(termsArticle(TERMS_OF_SERVICE, 5)).toBe(termsArticle(TERMS_2026_12_29, 5));
+    expect(termsArticle(TERMS_OF_SERVICE, 6)).toBe(termsArticle(TERMS_2026_12_29, 6));
   });
 
   it('지난 판(12월 22일 시행)에는 옛 제5조 2항이 그대로 남는다', () => {
     expect(termsArticle(TERMS_2026_12_22, 5)).toContain('사전 통보 없이');
-  });
-
-  it('/terms 개정 안내는 시행일 하루가 끝날 때까지만 보인다', () => {
-    expect(TERMS_REVISION.announced).toBe(TERMS_NOTICE_ANNOUNCED);
-    expect(TERMS_REVISION.effective).toBe(TERMS_EFFECTIVE);
-    expect(Date.parse(TERMS_REVISION.noticeUntil)).toBe(kstMidnight(TERMS_EFFECTIVE) + DAY);
-    expect(termsRevisionVisible(Date.parse('2026-12-29T23:59:00+09:00'))).toBe(true);
-    expect(termsRevisionVisible(Date.parse('2026-12-30T00:00:00+09:00'))).toBe(false);
   });
 });
