@@ -161,6 +161,48 @@ select t.limited('신고',
   format('insert into public.debate_reports (reporter_id, debate_id, reason) values (%L, gen_random_uuid(), %L)', t.id(2), 'spam'),
   'daily', 'debate_report');
 
+-- ── 이미 있는 행을 다시 넣는 시도는 세지 않고 고유 제약(23505)에 맡긴다 ──────
+-- 마지막 허용 댓글이 저장된 뒤 응답을 잃고 다시 보내면 429가 아니라 23505가 나와야
+-- 앱이 이미 남은 댓글을 되찾는다. 기존 행은 외래키를 건너뛰고 심어 둔다(대상 행은 이 시험과 무관하다).
+create function t.state(p_sql text) returns text language plpgsql as $$
+begin
+  execute p_sql;
+  return 'ok';
+exception when others then
+  return sqlstate;
+end;
+$$;
+
+set session_replication_role = replica;
+insert into public.likes (user_id, entry_id) values (t.id(2), t.id(301));
+insert into public.monthly_excerpt_likes (user_id, excerpt_id) values (t.id(2), t.id(302));
+insert into public.comments (id, user_id, entry_id, content) values (t.id(303), t.id(2), t.id(301), '글');
+insert into public.monthly_excerpt_comments (id, user_id, excerpt_id, content, client_comment_id)
+  values (t.id(304), t.id(2), t.id(302), '글', t.id(305));
+insert into public.debate_reports (reporter_id, debate_id, reason) values (t.id(2), t.id(306), 'spam');
+set session_replication_role = origin;
+
+-- 좋아요(10분)·댓글(하루)·신고(하루) 한도가 가득 찬 B
+select t.as_user(2);
+select t.eq('같은 좋아요 다시',
+  t.state(format('insert into public.likes (user_id, entry_id) values (%L, %L)', t.id(2), t.id(301))), '23505');
+select t.eq('같은 발췌집 좋아요 다시',
+  t.state(format('insert into public.monthly_excerpt_likes (user_id, excerpt_id) values (%L, %L)', t.id(2), t.id(302))), '23505');
+select t.eq('응답을 잃은 댓글 재시도',
+  t.state(format('insert into public.comments (id, user_id, entry_id, content) values (%L, %L, %L, %L)', t.id(303), t.id(2), t.id(301), '글')), '23505');
+select t.eq('응답을 잃은 발췌집 댓글 재시도(같은 id)',
+  t.state(format('insert into public.monthly_excerpt_comments (id, user_id, excerpt_id, content) values (%L, %L, %L, %L)', t.id(304), t.id(2), t.id(302), '글')), '23505');
+select t.eq('응답을 잃은 발췌집 댓글 재시도(같은 요청 번호)',
+  t.state(format('insert into public.monthly_excerpt_comments (user_id, excerpt_id, content, client_comment_id) values (%L, %L, %L, %L)', t.id(2), t.id(302), '글', t.id(305))), '23505');
+select t.eq('같은 신고 다시',
+  t.state(format('insert into public.debate_reports (reporter_id, debate_id, reason) values (%L, %L, %L)', t.id(2), t.id(306), 'spam')), '23505');
+select t.eq('다시 넣기는 좋아요 횟수를 늘리지 않는다', t.count(2, 'like', 'burst'), '100');
+select t.eq('다시 넣기는 댓글 횟수를 늘리지 않는다', t.count(2, 'comment', 'daily'), '300');
+select t.eq('다시 넣기는 신고 횟수를 늘리지 않는다', t.count(2, 'debate_report', 'daily'), '30');
+-- 새 댓글은 여전히 막힌다
+select t.limited('새 댓글',
+  format('insert into public.comments (user_id, entry_id, content) values (%L, %L, %L)', t.id(2), t.id(301), '새 글'), 'daily', 'comment');
+
 -- 세션 없는 쓰기(서비스 롤의 작업)는 트리거가 세지 않는다
 select t.as_nobody();
 select t.not_limited('세션 없는 좋아요',

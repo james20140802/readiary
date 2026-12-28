@@ -101,7 +101,30 @@ language plpgsql security definer set search_path = '' as $$
 declare
   v_action text := tg_argv[0];
   v_result text;
+  v_repeat boolean := false;
 begin
+  -- 이미 있는 행을 다시 넣는 시도(응답을 잃은 댓글 재시도, 같은 좋아요·신고)는 새 행동이 아니다.
+  -- 세지 않고 넘겨 고유 제약이 평소처럼 23505로 막게 한다 — 그래야 앱이 이미 남은 댓글을 되찾는다.
+  -- 표마다 열이 달라 문장을 나눈다(plpgsql은 실행하는 문장의 열만 확인한다).
+  if tg_table_name = 'likes' then
+    v_repeat := exists (select 1 from public.likes x
+      where x.user_id = new.user_id and x.entry_id = new.entry_id);
+  elsif tg_table_name = 'monthly_excerpt_likes' then
+    v_repeat := exists (select 1 from public.monthly_excerpt_likes x
+      where x.user_id = new.user_id and x.excerpt_id = new.excerpt_id);
+  elsif tg_table_name = 'comments' then
+    v_repeat := exists (select 1 from public.comments x where x.id = new.id);
+  elsif tg_table_name = 'monthly_excerpt_comments' then
+    v_repeat := exists (select 1 from public.monthly_excerpt_comments x
+      where x.id = new.id
+         or (x.user_id = new.user_id and x.client_comment_id = new.client_comment_id));
+  elsif tg_table_name = 'debate_reports' then
+    v_repeat := exists (select 1 from public.debate_reports x
+      where x.reporter_id = new.reporter_id and x.debate_id = new.debate_id
+        and x.answer_id is not distinct from new.answer_id);
+  end if;
+  if v_repeat then return new; end if;
+
   -- parent_id는 토론 답 표에만 있다. 다른 표에서 읽지 않도록 조건을 나눈다.
   if v_action = 'debate_answer' then
     if new.parent_id is not null then v_action := 'debate_reply'; end if;
