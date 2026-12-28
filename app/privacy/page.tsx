@@ -27,8 +27,8 @@ export default function PrivacyPage() {
               effective: PRIVACY_NOTICE_REVISION.effective,
               changes: PRIVACY_NOTICE_REVISION.changes,
               previous: {
-                href: '/privacy/2026-12-22',
-                label: '지난 판(2026년 12월 22일 시행) 보기',
+                href: '/privacy/2026-12-29',
+                label: '지난 판(2026년 12월 29일 시행) 보기',
               },
             }
           : undefined

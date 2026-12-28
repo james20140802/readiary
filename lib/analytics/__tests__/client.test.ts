@@ -8,6 +8,8 @@ import {
   kstDay,
   kstMonth,
   scrubCapture,
+  scrubExceptionMessage,
+  EXCEPTION_MESSAGE_MAX,
   type AnalyticsDeps,
   type PostHogLike,
 } from '../client';
@@ -580,6 +582,37 @@ describe('gates', () => {
     expect(typeof options.before_send).toBe('function');
   });
 
+  it('turns on exception autocapture only from the error-tracking effective time (2027-02-04 KST)', async () => {
+    const before = setup({ now: () => Date.parse('2027-02-03T23:59:59+09:00') });
+    await before.client.start(false);
+    expect(before.ph.init.mock.calls[0][1]).toMatchObject({ capture_exceptions: false });
+
+    const after = setup({ now: () => Date.parse('2027-02-04T00:00:00+09:00') });
+    await after.client.start(false);
+    expect(after.ph.init.mock.calls[0][1]).toMatchObject({
+      capture_exceptions: {
+        capture_unhandled_errors: true,
+        capture_unhandled_rejections: true,
+        capture_console_errors: false,
+      },
+    });
+  });
+
+  it('before_send drops $exception before the effective time even if posthog-js produced one', async () => {
+    let now = Date.parse('2027-02-03T23:59:00+09:00');
+    const { ph, client } = setup({ now: () => now });
+    await client.start(false);
+    const beforeSend = ph.init.mock.calls[0][1].before_send as (cr: CaptureResult) => unknown;
+    const cr: CaptureResult = {
+      uuid: 'u',
+      event: '$exception',
+      properties: { $exception_list: [{ type: 'TypeError', value: 'x' }] },
+    };
+    expect(beforeSend(cr)).toBeNull();
+    now = Date.parse('2027-02-04T00:00:00+09:00');
+    expect(beforeSend(cr)).not.toBeNull();
+  });
+
   it('turns off GeoIP for every event right after init', async () => {
     const { ph, client } = setup();
     await client.start(false);
@@ -729,6 +762,95 @@ describe('scrubCapture (before_send)', () => {
     expect(scrubCapture(base({ event: 'entry_saved' }), 'h')).toBeNull();
     expect(scrubCapture(base({ event: '$identify' }), 'h')).not.toBeNull();
     expect(scrubCapture(base({ event: '$set' }), 'h')).not.toBeNull();
+  });
+});
+
+describe('scrubCapture — $exception (오류 기록)', () => {
+  const exception = (properties: Record<string, unknown>): CaptureResult => ({
+    uuid: 'u',
+    event: '$exception',
+    properties,
+  });
+
+  it('is dropped unless exceptions are allowed', () => {
+    expect(scrubCapture(exception({ $exception_list: [] }), 'h')).toBeNull();
+    expect(scrubCapture(exception({ $exception_list: [] }), 'h', true)).not.toBeNull();
+  });
+
+  it('keeps type, scrubbed message, mechanism and code location only', () => {
+    const out = scrubCapture(
+      exception({
+        $exception_list: [
+          {
+            type: 'SyntaxError',
+            value:
+              'Unexpected token \'오\', "오늘 밑줄 친 문장" is not valid JSON at https://www.readiary.net/books/abc?x=1 for me@example.com',
+            mechanism: { type: 'onerror', handled: false, synthetic: false, extra: { a: 1 } },
+            stacktrace: {
+              type: 'raw',
+              frames: [
+                {
+                  platform: 'web:javascript',
+                  filename: 'https://www.readiary.net/_next/static/chunks/app/page-1.js?v=2',
+                  function: 'onSave',
+                  lineno: 1,
+                  colno: 2345,
+                  in_app: true,
+                  context_line: 'const quote = "비밀";',
+                  vars: { quote: '비밀' },
+                },
+                {
+                  platform: 'web:javascript',
+                  filename: 'https://www.readiary.net/u/nick%23123',
+                  function: '?',
+                  lineno: 3,
+                  colno: 4,
+                  in_app: true,
+                },
+              ],
+            },
+          },
+        ],
+        $exception_level: 'error',
+        $exception_steps: [{ $message: '문장 저장 버튼', $timestamp: 't' }],
+        $exception_personURL: 'https://eu.posthog.com/person/x',
+        $current_url: 'https://www.readiary.net/books/abc-123?utm_source=x&q=secret',
+        $browser: 'Safari',
+        $ip: '1.2.3.4',
+      }),
+      'www.readiary.net',
+      true
+    )!;
+    const props = out.properties;
+    expect(props.$exception_steps).toBeUndefined();
+    expect(props.$exception_personURL).toBeUndefined();
+    expect(props.$ip).toBeUndefined();
+    expect(props.$exception_level).toBe('error');
+    expect(props.$current_url).toBe('https://www.readiary.net/books/[id]?utm_source=x');
+    expect(props.$browser).toBe('Safari');
+    expect(props.$geoip_disable).toBe(true);
+    const [entry] = props.$exception_list as Record<string, unknown>[];
+    expect(entry.type).toBe('SyntaxError');
+    expect(entry.value).toBe('Unexpected token \'오\', "…" is not valid JSON at [url] for [email]');
+    expect(entry.mechanism).toEqual({ type: 'onerror', handled: false, synthetic: false });
+    const frames = (entry.stacktrace as { frames: Record<string, unknown>[] }).frames;
+    expect(frames[0]).toEqual({
+      platform: 'web:javascript',
+      filename: 'https://www.readiary.net/_next/static/chunks/app/page-1.js',
+      function: 'onSave',
+      lineno: 1,
+      colno: 2345,
+      in_app: true,
+    });
+    expect(frames[1].filename).toBe('https://www.readiary.net/other');
+    expect(JSON.stringify(out)).not.toContain('비밀');
+    expect(JSON.stringify(out)).not.toContain('밑줄');
+    expect(JSON.stringify(out)).not.toContain('nick');
+  });
+
+  it('cuts the message to 300 characters', () => {
+    expect(scrubExceptionMessage('a'.repeat(500))).toHaveLength(EXCEPTION_MESSAGE_MAX);
+    expect(EXCEPTION_MESSAGE_MAX).toBe(300);
   });
 });
 

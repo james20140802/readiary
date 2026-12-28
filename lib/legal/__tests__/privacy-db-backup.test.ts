@@ -5,9 +5,11 @@ import {
   DB_BACKUP_PRIVACY_ANNOUNCED,
   DB_BACKUP_PRIVACY_EFFECTIVE,
   DB_BACKUP_START_AT,
+  PRIVACY_NOTICE_ANNOUNCED,
   PRIVACY_NOTICE_REVISION,
   PRIVACY_POLICY,
 } from '@/lib/legal/texts';
+import { PRIVACY_2026_12_29 } from '@/lib/legal/archive';
 
 function article(text: string, n: number): string {
   return text.split(`제${n}조 (`)[1].split(`제${n + 1}조 (`)[0];
@@ -35,17 +37,16 @@ describe('데이터베이스 백업 — 처리방침이 백업의 내용과 시�
     expect(art3).toContain('회원 식별번호와 삭제 시각만 30일 동안 보관');
   });
 
-  it('개정 안내에 백업 한 줄이 백업의 공고일·시행일과 함께 실린다', () => {
-    const line = PRIVACY_NOTICE_REVISION.changes.find((c) => c.includes('제5조 제9호'));
-    expect(line).toContain(`${DB_BACKUP_PRIVACY_EFFECTIVE}부터`);
-    expect(line).toContain(`${DB_BACKUP_PRIVACY_ANNOUNCED} 공고`);
+  it('백업은 1월 5일 공고판을 공고하는 날 시행되므로, 새 개정 안내에는 싣지 않는다', () => {
+    expect(DB_BACKUP_PRIVACY_EFFECTIVE).toBe(PRIVACY_NOTICE_ANNOUNCED);
+    expect(PRIVACY_NOTICE_REVISION.changes.join(' ')).not.toContain('백업');
   });
 
-  it('백업 부분은 따로 공고하고 7일 뒤 시행하며, 부칙이 두 날짜를 밝힌다(방침 제11조)', () => {
+  it('백업 부분은 따로 공고하고 7일 뒤 시행하며, 지난 판(12월 29일 시행)의 부칙이 두 날짜를 밝힌다(방침 제11조)', () => {
     expect(
       kstMidnight(DB_BACKUP_PRIVACY_EFFECTIVE) - kstMidnight(DB_BACKUP_PRIVACY_ANNOUNCED)
     ).toBe(7 * 86_400_000);
-    expect(PRIVACY_POLICY.split('부칙\n')[1]).toContain(
+    expect(PRIVACY_2026_12_29.split('부칙\n')[1]).toContain(
       `${DB_BACKUP_PRIVACY_ANNOUNCED} 공고하며 ${DB_BACKUP_PRIVACY_EFFECTIVE}부터 시행합니다. 그 전에는 이 백업을 만들지 않습니다.`
     );
   });
