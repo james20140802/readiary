@@ -96,6 +96,37 @@ export default function SheetArea({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  // Headless UI의 iOS 스크롤 잠금은 손가락 스크롤을 허용할 대화상자를 처음 잠글 때 한 번만 정한다. 앞 시트(책 메뉴 등)가
+  // 닫히는 사이에 열린 시트는 거기 들지 못해 안쪽 터치가 모두 막히므로, 시트 안의 터치는 같은 규칙으로 여기서 판단한다.
+  // React는 포털 상자에서, Headless UI는 document에서 듣는다 — 그 사이인 body에서 끊어 시트 안의 터치 처리는 그대로 둔다
+  useEffect(() => {
+    const area = ref.current;
+    if (!area) return;
+    const inside = (e: TouchEvent) => e.target instanceof Element && area.contains(e.target);
+    const onStart = (e: TouchEvent) => {
+      if (inside(e)) e.stopPropagation();
+    };
+    const onMove = (e: TouchEvent) => {
+      if (!inside(e)) return;
+      e.stopPropagation();
+      if (e.target instanceof HTMLInputElement) return;
+      let el: Element | null = e.target as Element;
+      while (el && el !== area) {
+        if (el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth) return;
+        el = el.parentElement;
+      }
+      // 넘길 것이 없는 자리를 끌면 뒤 화면이 끌려간다
+      if (e.cancelable) e.preventDefault();
+    };
+    const body = area.ownerDocument.body;
+    body.addEventListener('touchstart', onStart, { passive: true });
+    body.addEventListener('touchmove', onMove, { passive: false });
+    return () => {
+      body.removeEventListener('touchstart', onStart);
+      body.removeEventListener('touchmove', onMove);
+    };
+  }, []);
+
   return (
     <div ref={ref} className="fixed inset-0 flex items-end justify-center lg:items-center">
       {children}
