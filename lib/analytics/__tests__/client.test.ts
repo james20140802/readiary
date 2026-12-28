@@ -613,6 +613,39 @@ describe('gates', () => {
     expect(beforeSend(cr)).not.toBeNull();
   });
 
+  it('before_send drops $exception while capture is suspended (failed settings lookup after anonymous start, opt-out, reset)', async () => {
+    const exception: CaptureResult = {
+      uuid: 'u',
+      event: '$exception',
+      properties: { $exception_list: [{ type: 'TypeError', value: 'x' }] },
+    };
+    const now = () => Date.parse('2027-01-28T09:00:00+09:00');
+
+    const failed = setup({ now, ensureSettings: async () => null });
+    await failed.client.start(false);
+    const failedSend = failed.ph.init.mock.calls[0][1].before_send as (
+      cr: CaptureResult
+    ) => unknown;
+    expect(failedSend(exception)).not.toBeNull();
+    await failed.client.sync(true, 'user-1');
+    expect(failedSend(exception)).toBeNull();
+
+    const optedOut = setup({ now });
+    await optedOut.client.start(true);
+    const optedOutSend = optedOut.ph.init.mock.calls[0][1].before_send as (
+      cr: CaptureResult
+    ) => unknown;
+    expect(optedOutSend(exception)).not.toBeNull();
+    await optedOut.client.setOptOut(true);
+    expect(optedOutSend(exception)).toBeNull();
+
+    const reset = setup({ now });
+    await reset.client.start(false);
+    const resetSend = reset.ph.init.mock.calls[0][1].before_send as (cr: CaptureResult) => unknown;
+    reset.client.reset();
+    expect(resetSend(exception)).toBeNull();
+  });
+
   it('turns off GeoIP for every event right after init', async () => {
     const { ph, client } = setup();
     await client.start(false);

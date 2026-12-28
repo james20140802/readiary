@@ -471,8 +471,12 @@ export function createAnalyticsClient(deps: AnalyticsDeps): AnalyticsClient {
           disable_conversations: true,
           disable_product_tours: true,
           disable_web_experiments: true,
+          // 자동 오류는 send()를 거치지 않으므로 여기서도 지금 보내는 중인지(capturing) 본다 — 설정 확인 실패·끄기·reset 뒤에는
+          // posthog 인스턴스가 opt-in 상태로 남아 있어도 오류를 보내지 않는다
           before_send: (cr) =>
-            cr ? scrubCapture(cr, deps.location.host, errorTrackingActive(deps.now())) : null,
+            cr
+              ? scrubCapture(cr, deps.location.host, capturing && errorTrackingActive(deps.now()))
+              : null,
         });
         // 모든 이벤트에 붙여 PostHog가 IP로 위치를 찾지 않게 한다(프록시가 IP를 넘기지 않더라도)
         instance.register({ $geoip_disable: true });
