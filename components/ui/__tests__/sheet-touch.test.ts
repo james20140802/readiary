@@ -56,8 +56,9 @@ function Flow() {
 }
 /** 막히지 않았으면 true */
 const drag = (el: Element) => {
-  fireEvent.touchStart(el);
-  return fireEvent.touchMove(el);
+  const at = { touches: [{ clientX: 10, clientY: 10 }] };
+  fireEvent.touchStart(el, at);
+  return fireEvent.touchMove(el, at);
 };
 
 it('메뉴 시트가 닫히며 이어서 열린 시트에서도 긴 글을 손가락으로 넘길 수 있다', async () => {
