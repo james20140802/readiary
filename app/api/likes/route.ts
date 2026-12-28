@@ -1,4 +1,5 @@
 import { invalidBody, readJsonObject } from '@/lib/api/body';
+import { rateLimitedByDb } from '@/lib/api/rateLimit';
 import { serverError } from '@/lib/api/errors';
 import { unauthorized } from '@/lib/api/auth';
 import { trackServer } from '@/lib/analytics/server';
@@ -122,7 +123,7 @@ export async function POST(request: Request) {
       entry_id: entryId,
     });
 
-    if (insertError) return serverError('likes', insertError);
+    if (insertError) return rateLimitedByDb(insertError) ?? serverError('likes', insertError);
 
     await notifyEntryEvent(supabase, entryId, 'like');
     // 좋아요 행의 id를 받지 않으므로 누른 순간으로 키를 만든다(취소 뒤 다시 누르면 새 이벤트)

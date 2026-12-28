@@ -12,7 +12,7 @@ vi.mock('@/lib/notifications/notify', () => ({
 
 function stub({
   existing = null as { id: string } | null,
-  insertError = null as { message: string } | null,
+  insertError = null as { message: string; code?: string; details?: string; hint?: string } | null,
   deleteError = null as { message: string } | null,
 } = {}) {
   const from = vi.fn(() => ({
@@ -47,6 +47,18 @@ describe('like_added analytics (기록)', () => {
       target: 'entry',
     });
     expect(vi.mocked(trackServer).mock.calls[0][2].dedupeKey).toMatch(/^like:entry:/);
+  });
+
+  it('좋아요 횟수 한도를 넘으면 429와 안내를 돌려주고 세지 않는다', async () => {
+    stub({
+      insertError: { code: 'PT429', message: 'rate_limited', details: 'like', hint: 'burst' },
+    });
+    const res = await POST(request());
+    expect(res.status).toBe(429);
+    expect((await res.json()).error).toBe(
+      '짧은 시간에 좋아요를 너무 많이 눌렀어요. 10분쯤 뒤에 다시 해 주세요.'
+    );
+    expect(trackServer).not.toHaveBeenCalled();
   });
 
   it('취소와 실패는 세지 않는다', async () => {

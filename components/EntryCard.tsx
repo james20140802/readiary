@@ -4,6 +4,7 @@ import { useCommentCount } from '@/components/social/useCommentCount';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import clsx from 'clsx';
+import { toastIfRateLimited } from '@/lib/api/rateLimitNotice';
 import { apiFetch } from '@/lib/api/fetch';
 import { useReflectionFeature } from '@/components/features/ReflectionFeatureProvider';
 import { subscribeReflectionSummary } from '@/lib/reflections/summaryRefresh';
@@ -92,7 +93,10 @@ export default function EntryCard({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ entryId: id }),
       });
-      if (!response.ok) throw new Error('Network response was not ok');
+      if (!response.ok) {
+        await toastIfRateLimited(response);
+        throw new Error('Network response was not ok');
+      }
       const result = await response.json();
       setIsLiked(result.liked);
     } catch (error) {

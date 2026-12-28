@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { rateLimitedByDb } from '@/lib/api/rateLimit';
 import { unauthorized } from '@/lib/api/auth';
 import { trackServer } from '@/lib/analytics/server';
 import { badRequest, excerptHeaders } from '@/lib/monthly-excerpt/errors';
@@ -88,6 +89,9 @@ export async function POST(request: Request, { params }: Context) {
     .select(COLUMNS)
     .single();
 
+  // 짧은 시간·하루에 남길 수 있는 댓글 수를 넘었다(기록 댓글과 함께 센다).
+  const limited = rateLimitedByDb(error, excerptHeaders);
+  if (limited) return limited;
   // 확인 직후 숨겨지거나 친구를 끊으면 최종 RLS가 막는다. 같은 404로 답한다.
   if (error?.code === '42501') return excerptUnavailable();
   // 부모 댓글이 이 권에 없다. 지워졌거나 다른 권의 댓글이다.

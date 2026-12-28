@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { rateLimitedByDb } from '@/lib/api/rateLimit';
 
 export const debateHeaders = { 'Cache-Control': 'private, no-store, max-age=0' };
 
@@ -27,6 +28,8 @@ const KNOWN: Record<string, [number, string]> = {
 interface RpcError {
   message?: string;
   code?: string;
+  details?: string;
+  hint?: string;
 }
 
 export function badRequest(error: string) {
@@ -35,6 +38,9 @@ export function badRequest(error: string) {
 
 /** 알려진 예외는 4xx로, 나머지는 메시지 없이 500으로. 로그에는 오류 코드만 남기고 본문은 남기지 않는다. */
 export function rpcFailure(error: RpcError, fallback: string) {
+  // 발제·답·답글·신고의 횟수 제한(DB 트리거가 센다)
+  const limited = rateLimitedByDb(error, debateHeaders);
+  if (limited) return limited;
   const name = error.message ?? '';
   const known = KNOWN[name];
   if (known) {

@@ -25,6 +25,7 @@ function setup({
   user = { id: 'user-1' } as { id: string } | null,
   found = true,
   friends = [] as { user_id: string; friend_id: string }[],
+  limit = 'ok' as string,
 } = {}) {
   const profileSelect = vi.fn((columns: string) => ({
     eq: () => ({
@@ -51,11 +52,13 @@ function setup({
       return { select: () => ({ or: async () => ({ data: friends, error: null }) }) };
     throw new Error(`Unexpected table: ${table}`);
   });
+  const rpc = vi.fn(async () => ({ data: limit, error: null }));
   vi.mocked(createSupabaseServerClient).mockResolvedValue({
     auth: { getUser: async () => ({ data: { user }, error: null }) },
     from,
+    rpc,
   } as never);
-  return { from };
+  return { from, rpc };
 }
 
 function request(body: unknown = { nickname: 'reader', tag: '1234' }) {
@@ -67,6 +70,22 @@ function request(body: unknown = { nickname: 'reader', tag: '1234' }) {
 }
 
 describe('POST /api/friends/search', () => {
+  it('찾을 때마다 계정의 친구 찾기 횟수를 센다', async () => {
+    const { rpc } = setup();
+    await POST(request());
+    expect(rpc).toHaveBeenCalledWith('take_rate_limit', { p_action: 'friend_search' });
+  });
+
+  it('한도를 넘으면 프로필을 찾지 않고 429와 안내를 돌려준다', async () => {
+    const { from } = setup({ limit: 'burst' });
+    const res = await POST(request());
+    expect(res.status).toBe(429);
+    expect((await res.json()).error).toBe(
+      '짧은 시간에 친구를 너무 많이 찾았어요. 10분쯤 뒤에 다시 해 주세요.'
+    );
+    expect(from).not.toHaveBeenCalled();
+  });
+
   it('returns only the public profile allowlist, even when extra private columns exist', async () => {
     setup();
     const res = await POST(request());

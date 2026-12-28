@@ -8,7 +8,7 @@ import { BookSearchResult } from '@/types/book';
 import { useRouter } from 'next/navigation';
 import { usePrefetchDestination } from '@/hooks/usePrefetchDestination';
 import { toast } from 'sonner';
-import { searchBook } from '@/lib/books/searchBook';
+import { BookSearchError, searchBook } from '@/lib/books/searchBook';
 import { ChosenBook, LineField, ResultRow, SearchBox } from '@/components/books/BookNewParts';
 import { BTN_INK } from '@/components/books/buttonStyles';
 import BarcodeSearchButton from '@/components/books/BarcodeSearchButton';
@@ -32,7 +32,8 @@ export default function KakaoBookSearchForm({
   const [pages, setPages] = useState('');
   const [pagesFound, setPagesFound] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
-  const [searchError, setSearchError] = useState(false);
+  // 실패했으면 보여 줄 문구. null이면 실패하지 않았다
+  const [searchError, setSearchError] = useState<string | null>(null);
   const [barcodeMessage, setBarcodeMessage] = useState<string | null>(null);
   const chosenRef = useRef<HTMLElement>(null);
 
@@ -73,13 +74,15 @@ export default function KakaoBookSearchForm({
     if (q.trim() === '' || loading) return null;
     setLoading(true);
     setHasSearched(true);
-    setSearchError(false);
+    setSearchError(null);
     try {
       const data = await searchBook(q);
       setResults(data);
       return data;
     } catch (e) {
-      setSearchError(true);
+      setSearchError(
+        (e instanceof BookSearchError && e.notice) || '찾지 못했어요. 잠시 뒤에 다시 찾아 주세요.'
+      );
       console.error(e);
       return null;
     } finally {
@@ -241,9 +244,7 @@ export default function KakaoBookSearchForm({
         />
         <div className="mt-3.5" aria-live="polite" aria-busy={loading}>
           {searchError ? (
-            <p className="py-8 font-serif text-note text-ink-sub">
-              찾지 못했어요. 잠시 뒤에 다시 찾아 주세요.
-            </p>
+            <p className="py-8 font-serif text-note text-ink-sub">{searchError}</p>
           ) : (
             results.length === 0 &&
             !loading &&

@@ -15,7 +15,7 @@ vi.mock('@/lib/notifications/notify', () => ({
 }));
 
 type Row = Record<string, unknown> | null;
-type Err = { message: string; code?: string } | null;
+type Err = { message: string; code?: string; details?: string; hint?: string } | null;
 
 /**
  * 라우트가 쓰는 체인만 흉내 낸다.
@@ -206,6 +206,24 @@ describe('POST /api/comments', () => {
     );
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: '기록을 찾을 수 없습니다.' });
+    expect(mockedNotify).not.toHaveBeenCalled();
+  });
+
+  it('댓글 횟수 한도(DB 트리거의 PT429)를 넘으면 429와 안내를 돌려주고 알리지 않는다', async () => {
+    const { stub } = buildSupabaseStub({
+      inserted: null,
+      insertError: { code: 'PT429', message: 'rate_limited', details: 'comment', hint: 'daily' },
+    });
+    mockedCreate.mockResolvedValue(stub as never);
+    const res = await POST(
+      postRequest({ entryId: '10000000-0000-4000-8000-000000000010', content: '좋다' })
+    );
+    expect(res.status).toBe(429);
+    expect(res.headers.get('Retry-After')).toMatch(/^\d+$/);
+    expect(await res.json()).toEqual({
+      code: 'rate_limited',
+      error: '오늘은 댓글을 너무 많이 남겼어요. 내일 다시 해 주세요.',
+    });
     expect(mockedNotify).not.toHaveBeenCalled();
   });
 

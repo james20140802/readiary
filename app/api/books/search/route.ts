@@ -1,4 +1,5 @@
 import { unauthorized } from '@/lib/api/auth';
+import { takeRateLimit } from '@/lib/api/rateLimit';
 import { NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { isbnQuery } from '@/lib/books/isbn';
@@ -21,6 +22,10 @@ export async function GET(req: Request) {
   if (!query || !KAKAO_REST_API_KEY) {
     return NextResponse.json({ error: 'Missing query or API key' }, { status: 400 });
   }
+
+  // 서버의 카카오 키를 한 계정이 다 쓰지 못하게 검색마다 센다
+  const limited = await takeRateLimit(supabase, 'book_search');
+  if (limited) return limited;
 
   // ISBN 하나(바코드·직접 입력)면 ISBN으로만 찾는다. 그 밖에는 대상을 정하지 않아 제목·지은이·출판사를 모두 본다
   const isbn = isbnQuery(query);
