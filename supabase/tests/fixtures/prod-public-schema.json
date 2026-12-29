@@ -1,5 +1,5 @@
 {
-  "_captured": "2026-10-30 (functions re-checked 2026-11-02 after get_entry_months), read-only pg_catalog/information_schema queries against project piqlggyuhhicnjywombg (production). See docs/operations/supabase-api-grants.md. Plus the monthly excerpt migrations (20261106090000 onward) as expected values: not applied to production yet (see the doc). The account deletion migrations (20261112090000, 20261112091000, 20261112092000) were applied on 2026-11-12 and their counts were checked read-only (see the doc). The monthly sentence migration (20261113090000) was applied on 2026-11-13 and its tables, policies, grants and function signatures were checked read-only (see the doc). The sentence debate migration (20261117090000) was applied on 2026-11-19 and its tables, grants, policies (none) and function signatures were checked read-only (see the doc). The sentence debate notification and push migrations (20261120100000, 20261120110000) were applied on 2026-11-20 and their columns, constraints, indexes, policy, grants and function bodies were checked read-only (see the doc). Plus the photo text migration (20261120120000) as expected values: not applied to production yet. Plus the book sentence migration (20261129090000) as expected values: not applied to production yet. Plus the book closing migration (20261201090000) as expected values: not applied to production yet. The yearly diary migration (20261202090000) was applied on 2026-12-02 and its function signatures and grants were checked read-only. The yearly diary covers migration (20261202100000) was applied by the owner in the SQL Editor; the owner confirmed it on 2026-12-03, and it was not re-checked with read-only queries from this repo. The analytics settings migration (20261212090000) is included as expected values: not applied to production yet. The copyright reports migration (20261220090000) is included as expected values: not applied to production yet.",
+  "_captured": "2026-10-30 (functions re-checked 2026-11-02 after get_entry_months), read-only pg_catalog/information_schema queries against project piqlggyuhhicnjywombg (production). See docs/operations/supabase-api-grants.md. Plus the monthly excerpt migrations (20261106090000 onward) as expected values: not applied to production yet (see the doc). The account deletion migrations (20261112090000, 20261112091000, 20261112092000) were applied on 2026-11-12 and their counts were checked read-only (see the doc). The monthly sentence migration (20261113090000) was applied on 2026-11-13 and its tables, policies, grants and function signatures were checked read-only (see the doc). The sentence debate migration (20261117090000) was applied on 2026-11-19 and its tables, grants, policies (none) and function signatures were checked read-only (see the doc). The sentence debate notification and push migrations (20261120100000, 20261120110000) were applied on 2026-11-20 and their columns, constraints, indexes, policy, grants and function bodies were checked read-only (see the doc). Plus the photo text migration (20261120120000) as expected values: not applied to production yet. Plus the book sentence migration (20261129090000) as expected values: not applied to production yet. Plus the book closing migration (20261201090000) as expected values: not applied to production yet. The yearly diary migration (20261202090000) was applied on 2026-12-02 and its function signatures and grants were checked read-only. The yearly diary covers migration (20261202100000) was applied by the owner in the SQL Editor; the owner confirmed it on 2026-12-03, and it was not re-checked with read-only queries from this repo. The analytics settings migration (20261212090000) is included as expected values: not applied to production yet. The copyright reports migration (20261220090000) is included as expected values: not applied to production yet. The account rate limits migration (20261228090000) is included as expected values: not applied to production yet.",
   "tables": [
     "account_deletion_purges",
     "account_deletions",
@@ -40,7 +40,8 @@
     "analytics_deletion_queue",
     "analytics_settings",
     "copyright_reports",
-    "copyright_report_notices"
+    "copyright_report_notices",
+    "rate_limit_counts"
   ],
   "columns": {
     "account_deletion_purges": [
@@ -379,6 +380,13 @@
       ["claimed_at", "timestamp with time zone", "NO", "now()"],
       ["confirmed_at", "timestamp with time zone", "YES", null],
       ["report_count", "integer", "NO", null]
+    ],
+    "rate_limit_counts": [
+      ["user_id", "uuid", "NO", null],
+      ["action", "text", "NO", null],
+      ["window_kind", "text", "NO", null],
+      ["window_start", "timestamp with time zone", "NO", null],
+      ["count", "integer", "NO", null]
     ]
   },
   "constraints": {
@@ -994,6 +1002,20 @@
     "copyright_report_notices": [
       ["copyright_report_notices_pkey", "p", "PRIMARY KEY (day)"],
       ["copyright_report_notices_report_count_check", "c", "CHECK ((report_count > 0))"]
+    ],
+    "rate_limit_counts": [
+      ["rate_limit_counts_count_check", "c", "CHECK ((count >= 1))"],
+      [
+        "rate_limit_counts_window_kind_check",
+        "c",
+        "CHECK ((window_kind = ANY (ARRAY['burst'::text, 'daily'::text])))"
+      ],
+      [
+        "rate_limit_counts_user_id_fkey",
+        "f",
+        "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+      ],
+      ["rate_limit_counts_pkey", "p", "PRIMARY KEY (user_id, action, window_kind, window_start)"]
     ]
   },
   "indexes": {
@@ -1093,7 +1115,8 @@
       "copyright_reports_pkey",
       "copyright_reports_unnoticed_idx"
     ],
-    "copyright_report_notices": ["copyright_report_notices_pkey"]
+    "copyright_report_notices": ["copyright_report_notices_pkey"],
+    "rate_limit_counts": ["rate_limit_counts_pkey", "rate_limit_counts_window_start_idx"]
   },
   "rlsEnabled": [
     "account_deletion_purges",
@@ -1135,7 +1158,8 @@
     "analytics_deletion_queue",
     "analytics_settings",
     "copyright_reports",
-    "copyright_report_notices"
+    "copyright_report_notices",
+    "rate_limit_counts"
   ],
   "coreGrants": {
     "account_deletion_purges": {
@@ -1334,6 +1358,11 @@
       "service_role": ["delete", "insert", "select", "update"]
     },
     "copyright_report_notices": {
+      "anon": [],
+      "authenticated": [],
+      "service_role": ["delete", "insert", "select", "update"]
+    },
+    "rate_limit_counts": {
       "anon": [],
       "authenticated": [],
       "service_role": ["delete", "insert", "select", "update"]
@@ -1666,7 +1695,11 @@
       "submit_copyright_report",
       "p_name text, p_email text, p_phone text, p_work_title text, p_work_author text, p_location text, p_evidence text, p_details text, p_daily_limit integer"
     ],
-    ["confirm_copyright_notice", "p_day date"]
+    ["confirm_copyright_notice", "p_day date"],
+    ["rate_limit_before_insert", ""],
+    ["purge_rate_limit_counts", "p_now timestamp with time zone"],
+    ["rate_limit_rule", "p_action text, OUT burst_max integer, OUT daily_max integer"],
+    ["take_rate_limit", "p_action text"]
   ],
   "excludedFunctions": {
     "rls_auto_enable": "Supabase 플랫폼이 붙이는 이벤트 트리거 함수(새 테이블에 RLS를 자동으로 켠다). 앱 마이그레이션이 만들지 않고, PGlite는 이벤트 트리거를 지원하지 않아 체인 테스트에서 제외한다."

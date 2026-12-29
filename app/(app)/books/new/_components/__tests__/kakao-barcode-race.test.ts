@@ -3,7 +3,7 @@ import { createElement as h } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiFetch } from '@/lib/api/fetch';
-import { searchBook } from '@/lib/books/searchBook';
+import { BookSearchError, searchBook } from '@/lib/books/searchBook';
 import KakaoBookSearchForm from '../KakaoBookSearchForm';
 
 const submit = vi.hoisted(() => vi.fn());
@@ -20,7 +20,10 @@ vi.mock('@/components/books/BarcodeSearchButton', () => ({
     return null;
   },
 }));
-vi.mock('@/lib/books/searchBook', () => ({ searchBook: vi.fn() }));
+vi.mock('@/lib/books/searchBook', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/books/searchBook')>()),
+  searchBook: vi.fn(),
+}));
 vi.mock('@/lib/api/fetch', () => ({
   apiFetch: vi.fn(),
   SessionExpiredError: class SessionExpiredError extends Error {},
@@ -134,5 +137,29 @@ describe('등록 요청의 source', () => {
     await searchFor('검색한 책', '9788936434267');
     fireEvent.click(screen.getByRole('button', { name: /검색한 책/ }));
     expect((await register()).source).toBe('search');
+  });
+});
+
+describe('책 검색 실패 안내', () => {
+  it('횟수 제한이면 서버가 적어 준 안내를 보여 준다', async () => {
+    vi.mocked(searchBook).mockRejectedValue(
+      new BookSearchError('검색 실패: 429', '오늘은 책을 너무 많이 찾았어요. 내일 다시 해 주세요.')
+    );
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(h(KakaoBookSearchForm));
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: '한강' } });
+    fireEvent.submit(screen.getByRole('searchbox').closest('form')!);
+    expect(
+      await screen.findByText('오늘은 책을 너무 많이 찾았어요. 내일 다시 해 주세요.')
+    ).toBeTruthy();
+  });
+
+  it('그 밖의 실패는 지금처럼 다시 찾아 달라고 한다', async () => {
+    vi.mocked(searchBook).mockRejectedValue(new Error('검색 실패: 502'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(h(KakaoBookSearchForm));
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: '한강' } });
+    fireEvent.submit(screen.getByRole('searchbox').closest('form')!);
+    expect(await screen.findByText('찾지 못했어요. 잠시 뒤에 다시 찾아 주세요.')).toBeTruthy();
   });
 });

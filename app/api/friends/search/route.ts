@@ -1,4 +1,5 @@
 import { invalidBody, readJsonObject } from '@/lib/api/body';
+import { takeRateLimit } from '@/lib/api/rateLimit';
 import { unauthorized } from '@/lib/api/auth';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { type NextRequest, NextResponse } from 'next/server';
@@ -20,6 +21,10 @@ export async function POST(req: NextRequest) {
   if (!nickname || !tag) {
     return NextResponse.json({ error: 'Invalid nickname or tag' }, { status: 400 });
   }
+
+  // 닉네임#태그를 차례로 넣어 보며 사람을 훑지 못하게 찾을 때마다 센다
+  const limited = await takeRateLimit(supabase, 'friend_search');
+  if (limited) return limited;
 
   // 1. 해당 유저 찾기
   const { data: profiles, error: profileError } = await supabase

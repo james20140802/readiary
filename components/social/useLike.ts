@@ -1,5 +1,6 @@
 'use client';
 
+import { toastIfRateLimited } from '@/lib/api/rateLimitNotice';
 import { apiFetch } from '@/lib/api/fetch';
 import { likePayload, likesUrl, type CommentTarget } from '@/lib/comments/target';
 import { useRouter } from 'next/navigation';
@@ -50,7 +51,10 @@ export function useLike(
         body: JSON.stringify(likePayload(resolved)),
       });
 
-      if (!response.ok) throw new Error('Network response was not ok');
+      if (!response.ok) {
+        await toastIfRateLimited(response);
+        throw new Error('Network response was not ok');
+      }
 
       const result = await response.json();
       const liked = Boolean(result.liked);

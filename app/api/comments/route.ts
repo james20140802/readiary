@@ -1,4 +1,5 @@
 import { invalidBody, readJsonObject } from '@/lib/api/body';
+import { rateLimitedByDb } from '@/lib/api/rateLimit';
 import { serverError } from '@/lib/api/errors';
 import { unauthorized } from '@/lib/api/auth';
 import { trackServer } from '@/lib/analytics/server';
@@ -127,6 +128,9 @@ export async function POST(request: Request) {
     )
     .single();
 
+  // 짧은 시간·하루에 남길 수 있는 댓글 수를 넘었다(DB 트리거가 센다).
+  const limited = rateLimitedByDb(error);
+  if (limited) return limited;
   // 사전 검사 직후 비공개 전환·친구 해제가 일어나도 최종 RLS 거부를 404로 처리한다.
   if (error?.code === '42501') return unavailable();
 

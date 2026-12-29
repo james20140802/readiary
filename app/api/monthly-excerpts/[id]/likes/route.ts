@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { rateLimitedByDb } from '@/lib/api/rateLimit';
 import { unauthorized } from '@/lib/api/auth';
 import { trackServer } from '@/lib/analytics/server';
 import { badRequest, excerptHeaders } from '@/lib/monthly-excerpt/errors';
@@ -124,6 +125,9 @@ export async function POST(_request: Request, { params }: Context) {
   const { error } = await supabase
     .from('monthly_excerpt_likes')
     .insert({ user_id: user.id, excerpt_id: excerptId });
+  // 짧은 시간·하루에 누를 수 있는 좋아요 수를 넘었다(기록 좋아요와 함께 센다).
+  const limited = rateLimitedByDb(error, excerptHeaders);
+  if (limited) return limited;
   // 확인 직후 숨겨지면 최종 RLS가 막는다. 같은 404로 답한다.
   if (error?.code === '42501') return excerptUnavailable();
   // 동시에 두 번 눌렀다. 좋아요는 이미 남아 있다.

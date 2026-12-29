@@ -114,7 +114,8 @@ export function useCreationSubmission<T extends object>(
         return null;
       if (!response.ok) {
         // Only explicit pre-write rejection allows editing; unknown outcomes retain the ID.
-        if ([400, 403, 422].includes(response.status)) {
+        // 429 is a rate-limit rejection raised before the row is written.
+        if ([400, 403, 422, 429].includes(response.status)) {
           sessionStorage.removeItem(key);
           current.current = null;
           setSnapshot(null);
